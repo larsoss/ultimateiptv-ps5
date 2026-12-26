@@ -1,0 +1,65 @@
+// Host tests: make test
+#include "core/history.hpp"
+#include "core/json.hpp"
+#include "core/library.hpp"
+#include "core/srt.hpp"
+#include "core/text.hpp"
+#include "ui/app.hpp"
+#include <cstdio>
+using namespace ui4;
+static int bad = 0;
+#define CHECK(x) do { if (!(x)) { bad++; std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #x); } } while (0)
+
+int main() {
+    // text
+    CHECK(titleKey("The Matrix (1999)") == "matrix"); CHECK(titleKey("Matrix") == "matrix"); CHECK(yearOf("Fire Country (2022-)") == 2022); CHECK(withoutYear("Fire Country (2022-)") == "Fire Country");
+    CHECK(lower("ÉCOLE Été") == "école été"); CHECK(yearOf("Blade Runner 2049") == 0);
+    Episode e; CHECK(parseEpisode("MobLand (2025) S02E10 Finale", e) && e.season == 2 && e.number == 10 && e.series == "MobLand (2025)");
+    CHECK(parseEpisode("Dark - s1 e3", e) && e.series == "Dark" && e.number == 3); CHECK(!parseEpisode("Heroes E2", e)); CHECK(!parseEpisode("Class 1E2", e));
+    size_t i = 0; CHECK(nextCodepoint("\xF0\x9F\x8E\xAC", i) == 0x1F3AC && i == 4); i = 0; CHECK(nextCodepoint("\xC3", i) == 0xFFFD && i == 1);
+    // json
+    Json j; CHECK(Json::parse("{\"a\":[1,\"\\u00e9\\ud83c\\udfac\",null,true],\"b\":{\"c\":-2.5}}", j)); CHECK(j["a"].items[1].text == "é🎬"); CHECK(j["b"].str("c") == "-2.5"); CHECK(j["zz"]["y"].type == Json::Null);
+    for (auto s : { "{", "[1,]", "{\"a\"1}", "nul", "\"x", "[1] x", "{\"a\":\"\\u12\"}", "" }) CHECK(!Json::parse(s, j));
+    CHECK(!Json::parse(std::string(100000, '['), j));
+    CHECK(Json::parse(Json::quote("a\"\\\n"), j) && j.text == "a\"\\\n");
+    // m3u
+    Library l = parseM3u("\xEF\xBB\xBF#EXTM3U x-tvg-url=\"http://e/x.xml\"\r\n#EXTINF:-1 tvg-id=\"npo1\" tvg-logo=\"http://l/1.png\" group-title=\"NL, basis\",NPO 1, HD\r\nhttp://s/live/1.ts\r\n"
+        "#EXTINF:-1,Zonder groep\n#EXTGRP:Extra\n#EXTVLCOPT:x=y\nhttp://s/2\n#EXTINF:-1 group-title=\"Films\",Heat (1995)\nhttp://s/movie/u/p/3.mkv\n"
+        "#EXTINF:-1 group-title=\"S\",MobLand S01E02\nhttp://s/series/u/p/12.mp4\n#EXTINF:-1 group-title=\"S\",Mobland S01E01\nhttp://s/series/u/p/11.mp4\nhttp://loose\n");
+    CHECK(l.epgUrl == "http://e/x.xml"); CHECK(l.live.size() == 2 && l.live[0].name == "NPO 1, HD" && l.live[0].group == "NL, basis" && l.live[0].epgId == "npo1"); CHECK(l.live[1].group == "Extra");
+    CHECK(l.movies.size() == 1 && l.movies[0].title == "Heat" && l.movies[0].year == 1995); CHECK(l.series.size() == 1 && l.series[0].episodes.size() == 2 && l.series[0].episodes[0].number == 1);
+    // xtream, with a server that sends ids as text and as numbers
+    auto server = [](const std::string& u, bool& ok) -> std::string {
+        ok = u.rfind("http://srv:80/player_api.php?username=a%20b&password=p%26w&action=", 0) == 0; auto has = [&](const char* a) { return u.find(std::string("action=") + a) != std::string::npos; };
+        if (has("get_live_streams")) return R"J([{"name":"NPO 1","stream_id":7,"category_id":"1","stream_icon":null,"epg_channel_id":"npo1"}])J";
+        if (has("get_live_categories")) return R"J([{"category_id":"1","category_name":"NL"}])J";
+        if (has("get_vod_streams")) return R"J([{"name":"Dune (2021)","stream_id":"9","category_id":2,"container_extension":"mkv"}])J";
+        if (has("get_vod_categories")) return R"J([{"category_id":"2","category_name":"Films"}])J";
+        if (has("get_series_info&series_id=5")) return R"J({"episodes":{"2":[{"id":"21","episode_num":1,"title":"x","season":2}],"1":[{"id":"12","episode_num":"2","season":1},{"id":"11","episode_num":"1","season":1,"container_extension":"mkv"}]}})J";
+        if (has("get_series")) return R"J([{"name":"Dark","series_id":5,"category_id":"3"}])J";
+        return "[]"; };
+    Xtream x("srv:80/get.php?x=1", "a b", "p&w", server); Library xl; std::string err;
+    CHECK(x.load(xl, err)); CHECK(xl.live[0].group == "NL" && xl.live[0].url == "http://srv:80/live/a%20b/p%26w/7.ts"); CHECK(xl.movies[0].url == "http://srv:80/movie/a%20b/p%26w/9.mkv" && xl.movies[0].group == "Films");
+    CHECK(x.loadEpisodes(xl.series[0], err)); CHECK(xl.series[0].episodes.size() == 3 && xl.series[0].episodes[0].id == "x:e11" && xl.series[0].episodes[2].season == 2);
+    Xtream down("srv", "a", "b", [](const std::string&, bool& ok) { ok = false; return std::string(); }); CHECK(!down.load(xl, err) && !err.empty());
+    // watched
+    History h; Series s; s.title = "MobLand"; for (int n = 1; n <= 3; n++) s.episodes.push_back({ "e" + std::to_string(n), "", "", 1, n });
+    CHECK(h.nextEpisode(s) == -1); h.setPosition("e1", 2600, 2700, 100); CHECK(h.seen("e1") && h.nextEpisode(s) == 1); h.setPosition("e2", 600, 2700, 200); CHECK(h.nextEpisode(s) == 1 && h.resumeAt("e2") == 600);
+    h.setPosition("e2", 2690, 2700, 300); h.setPosition("e3", 2690, 2700, 400); CHECK(h.nextEpisode(s) == -1);                      // all seen: gone
+    s.episodes.push_back({ "sp", "", "", 0, 1 }); CHECK(h.nextEpisode(s) == -1); s.episodes.push_back({ "n1", "", "", 2, 1 }); CHECK(h.nextEpisode(s) == 4);   // a new season: back
+    h.setPosition("zap", 5, 2700, 500); CHECK(h.progress("zap") == 0); History h2; CHECK(h2.load(h.save()) && h2.seen("e3") && h2.lastWatched(s) == 400); CHECK(!h2.load("kapot"));
+    // subtitles
+    auto cues = parseSubtitles("1\r\n00:00:01,500 --> 00:00:03,000\r\n<i>Hallo</i>\r\nwereld\r\n\r\n2\r\n00:01:00.5 --> 00:01:02.000 align:start\r\n{\\an8}Dag\r\n"); CHECK(cues.size() == 2 && cues[0].text == "Hallo\nwereld" && cues[1].from == 60500 && cues[1].text == "Dag");
+    CHECK(cueAt(cues, 1500) == &cues[0] && !cueAt(cues, 3000) && !cueAt(cues, 0)); CHECK(parseSubtitles("WEBVTT\n\n00:01.000 --> 00:02.000\nx\n").size() == 1);
+    // screens
+    std::string played; double from = -1; App a({ nullptr, [&](const Play& p) { played = p.title; from = p.from; }, nullptr, [] { return 0LL; } });
+    std::string m = "#EXTM3U\n"; for (int g = 0; g < 20; g++) for (int n = 0; n < 25; n++) m += "#EXTINF:-1 group-title=\"Groep " + std::to_string(g) + "\",Zender " + std::to_string(g) + "-" + std::to_string(n) + "\nhttp://s/" + std::to_string(g * 100 + n) + "\n";
+    for (int n = 0; n < 12; n++) m += "#EXTINF:-1 group-title=\"Films\",Film " + std::to_string(n) + "\nhttp://s/f" + std::to_string(n) + ".mp4\n";
+    for (int n = 1; n < 4; n++) m += "#EXTINF:-1 group-title=\"Series\",MobLand S01E0" + std::to_string(n) + "\nhttp://s/a" + std::to_string(n) + ".mp4\n"; a.setLibrary(parseM3u(m));
+    auto K = [&](std::initializer_list<Key> ks) { for (Key k : ks) a.key(k); };
+    K({ Key::Right, Key::Right, Key::Right, Key::Ok }); CHECK(a.screen() == App::Live); K({ Key::Right, Key::Down, Key::Ok }); CHECK(played == "Zender 0-7");
+    K({ Key::Categories, Key::Down, Key::Right, Key::Ok }); CHECK(a.focusedTitle() == "Zender 4-0"); K({ Key::Down, Key::Down, Key::Down, Key::Down, Key::Down, Key::Right, Key::Up }); CHECK(a.focusedTitle() == "Zender 5-0");
+    K({ Key::Back, Key::Left, Key::Left, Key::Ok }); CHECK(a.screen() == App::Movies && a.focusedTitle() == "Film 0"); for (int n = 0; n < 30; n++) a.key(Key::Right); CHECK(a.focusedTitle() == "Film 11"); a.history.setPosition("http://s/f11.mp4", 600, 6000, 5); K({ Key::Ok, Key::Ok }); CHECK(played == "Film 11" && from == 600); K({ Key::Right, Key::Ok }); CHECK(from == 0);
+    K({ Key::Back, Key::Up, Key::Back, Key::Right, Key::Ok }); CHECK(a.focusedTitle() == "MobLand"); a.history.setPosition("http://s/a1.mp4", 2690, 2700, 9); K({ Key::Ok, Key::Ok }); CHECK(played == "MobLand · S1 E2");
+    std::printf(bad ? "%d checks failed\n" : "all checks passed\n", bad); return bad != 0;
+}

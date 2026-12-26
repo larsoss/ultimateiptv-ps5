@@ -1,0 +1,793 @@
+#EXTM3U
+#EXTINF:-1 group-title="Nederland",NPO 1
+http://example.invalid/live/NPO1.ts
+#EXTINF:-1 group-title="Nederland",NPO 2
+http://example.invalid/live/NPO2.ts
+#EXTINF:-1 group-title="Nederland",NPO 3
+http://example.invalid/live/NPO3.ts
+#EXTINF:-1 group-title="Nederland",RTL 4
+http://example.invalid/live/RTL4.ts
+#EXTINF:-1 group-title="Nederland",RTL 5
+http://example.invalid/live/RTL5.ts
+#EXTINF:-1 group-title="Nederland",SBS 6
+http://example.invalid/live/SBS6.ts
+#EXTINF:-1 group-title="Nederland",RTL 7
+http://example.invalid/live/RTL7.ts
+#EXTINF:-1 group-title="Nederland",RTL 8
+http://example.invalid/live/RTL8.ts
+#EXTINF:-1 group-title="Nederland",SBS 9
+http://example.invalid/live/SBS9.ts
+#EXTINF:-1 group-title="Nederland",Veronica
+http://example.invalid/live/Veronica.ts
+#EXTINF:-1 group-title="Nederland",Net 5
+http://example.invalid/live/Net5.ts
+#EXTINF:-1 group-title="Nederland",Omroep Brabant
+http://example.invalid/live/OmroepBrabant.ts
+#EXTINF:-1 group-title="Nederland",RTL Z
+http://example.invalid/live/RTLZ.ts
+#EXTINF:-1 group-title="Nederland",Eén
+http://example.invalid/live/Eén.ts
+#EXTINF:-1 group-title="Nederland",Canvas
+http://example.invalid/live/Canvas.ts
+#EXTINF:-1 group-title="Nederland",Ketnet
+http://example.invalid/live/Ketnet.ts
+#EXTINF:-1 group-title="Nederland",VTM
+http://example.invalid/live/VTM.ts
+#EXTINF:-1 group-title="Nederland",Play4
+http://example.invalid/live/Play4.ts
+#EXTINF:-1 group-title="Nederland",Discovery
+http://example.invalid/live/Discovery.ts
+#EXTINF:-1 group-title="Nederland",National Geographic
+http://example.invalid/live/NationalGeographic.ts
+#EXTINF:-1 group-title="Sport",Sport 1
+http://example.invalid/live/Spo1.ts
+#EXTINF:-1 group-title="Sport",Sport 2
+http://example.invalid/live/Spo2.ts
+#EXTINF:-1 group-title="Sport",Sport 3
+http://example.invalid/live/Spo3.ts
+#EXTINF:-1 group-title="Sport",Sport 4
+http://example.invalid/live/Spo4.ts
+#EXTINF:-1 group-title="Sport",Sport 5
+http://example.invalid/live/Spo5.ts
+#EXTINF:-1 group-title="Sport",Sport 6
+http://example.invalid/live/Spo6.ts
+#EXTINF:-1 group-title="Sport",Sport 7
+http://example.invalid/live/Spo7.ts
+#EXTINF:-1 group-title="Sport",Sport 8
+http://example.invalid/live/Spo8.ts
+#EXTINF:-1 group-title="Sport",Sport 9
+http://example.invalid/live/Spo9.ts
+#EXTINF:-1 group-title="Sport",Sport 10
+http://example.invalid/live/Spo10.ts
+#EXTINF:-1 group-title="Sport",Sport 11
+http://example.invalid/live/Spo11.ts
+#EXTINF:-1 group-title="Sport",Sport 12
+http://example.invalid/live/Spo12.ts
+#EXTINF:-1 group-title="Sport",Sport 13
+http://example.invalid/live/Spo13.ts
+#EXTINF:-1 group-title="Sport",Sport 14
+http://example.invalid/live/Spo14.ts
+#EXTINF:-1 group-title="Sport",Sport 15
+http://example.invalid/live/Spo15.ts
+#EXTINF:-1 group-title="Sport",Sport 16
+http://example.invalid/live/Spo16.ts
+#EXTINF:-1 group-title="Sport",Sport 17
+http://example.invalid/live/Spo17.ts
+#EXTINF:-1 group-title="Sport",Sport 18
+http://example.invalid/live/Spo18.ts
+#EXTINF:-1 group-title="Sport",Sport 19
+http://example.invalid/live/Spo19.ts
+#EXTINF:-1 group-title="Sport",Sport 20
+http://example.invalid/live/Spo20.ts
+#EXTINF:-1 group-title="Sport",Sport 21
+http://example.invalid/live/Spo21.ts
+#EXTINF:-1 group-title="Sport",Sport 22
+http://example.invalid/live/Spo22.ts
+#EXTINF:-1 group-title="Kinderen",Kinderen 1
+http://example.invalid/live/Kin1.ts
+#EXTINF:-1 group-title="Kinderen",Kinderen 2
+http://example.invalid/live/Kin2.ts
+#EXTINF:-1 group-title="Kinderen",Kinderen 3
+http://example.invalid/live/Kin3.ts
+#EXTINF:-1 group-title="Kinderen",Kinderen 4
+http://example.invalid/live/Kin4.ts
+#EXTINF:-1 group-title="Kinderen",Kinderen 5
+http://example.invalid/live/Kin5.ts
+#EXTINF:-1 group-title="Kinderen",Kinderen 6
+http://example.invalid/live/Kin6.ts
+#EXTINF:-1 group-title="Kinderen",Kinderen 7
+http://example.invalid/live/Kin7.ts
+#EXTINF:-1 group-title="Kinderen",Kinderen 8
+http://example.invalid/live/Kin8.ts
+#EXTINF:-1 group-title="Kinderen",Kinderen 9
+http://example.invalid/live/Kin9.ts
+#EXTINF:-1 group-title="Kinderen",Kinderen 10
+http://example.invalid/live/Kin10.ts
+#EXTINF:-1 group-title="Kinderen",Kinderen 11
+http://example.invalid/live/Kin11.ts
+#EXTINF:-1 group-title="Kinderen",Kinderen 12
+http://example.invalid/live/Kin12.ts
+#EXTINF:-1 group-title="Kinderen",Kinderen 13
+http://example.invalid/live/Kin13.ts
+#EXTINF:-1 group-title="Kinderen",Kinderen 14
+http://example.invalid/live/Kin14.ts
+#EXTINF:-1 group-title="Kinderen",Kinderen 15
+http://example.invalid/live/Kin15.ts
+#EXTINF:-1 group-title="Muziek",Muziek 1
+http://example.invalid/live/Muz1.ts
+#EXTINF:-1 group-title="Muziek",Muziek 2
+http://example.invalid/live/Muz2.ts
+#EXTINF:-1 group-title="Muziek",Muziek 3
+http://example.invalid/live/Muz3.ts
+#EXTINF:-1 group-title="Muziek",Muziek 4
+http://example.invalid/live/Muz4.ts
+#EXTINF:-1 group-title="Muziek",Muziek 5
+http://example.invalid/live/Muz5.ts
+#EXTINF:-1 group-title="Muziek",Muziek 6
+http://example.invalid/live/Muz6.ts
+#EXTINF:-1 group-title="Muziek",Muziek 7
+http://example.invalid/live/Muz7.ts
+#EXTINF:-1 group-title="Muziek",Muziek 8
+http://example.invalid/live/Muz8.ts
+#EXTINF:-1 group-title="Muziek",Muziek 9
+http://example.invalid/live/Muz9.ts
+#EXTINF:-1 group-title="Muziek",Muziek 10
+http://example.invalid/live/Muz10.ts
+#EXTINF:-1 group-title="Muziek",Muziek 11
+http://example.invalid/live/Muz11.ts
+#EXTINF:-1 group-title="Muziek",Muziek 12
+http://example.invalid/live/Muz12.ts
+#EXTINF:-1 group-title="Muziek",Muziek 13
+http://example.invalid/live/Muz13.ts
+#EXTINF:-1 group-title="Muziek",Muziek 14
+http://example.invalid/live/Muz14.ts
+#EXTINF:-1 group-title="Muziek",Muziek 15
+http://example.invalid/live/Muz15.ts
+#EXTINF:-1 group-title="Muziek",Muziek 16
+http://example.invalid/live/Muz16.ts
+#EXTINF:-1 group-title="Muziek",Muziek 17
+http://example.invalid/live/Muz17.ts
+#EXTINF:-1 group-title="Muziek",Muziek 18
+http://example.invalid/live/Muz18.ts
+#EXTINF:-1 group-title="Muziek",Muziek 19
+http://example.invalid/live/Muz19.ts
+#EXTINF:-1 group-title="Muziek",Muziek 20
+http://example.invalid/live/Muz20.ts
+#EXTINF:-1 group-title="Muziek",Muziek 21
+http://example.invalid/live/Muz21.ts
+#EXTINF:-1 group-title="Muziek",Muziek 22
+http://example.invalid/live/Muz22.ts
+#EXTINF:-1 group-title="Muziek",Muziek 23
+http://example.invalid/live/Muz23.ts
+#EXTINF:-1 group-title="Muziek",Muziek 24
+http://example.invalid/live/Muz24.ts
+#EXTINF:-1 group-title="Muziek",Muziek 25
+http://example.invalid/live/Muz25.ts
+#EXTINF:-1 group-title="Muziek",Muziek 26
+http://example.invalid/live/Muz26.ts
+#EXTINF:-1 group-title="Muziek",Muziek 27
+http://example.invalid/live/Muz27.ts
+#EXTINF:-1 group-title="Muziek",Muziek 28
+http://example.invalid/live/Muz28.ts
+#EXTINF:-1 group-title="Muziek",Muziek 29
+http://example.invalid/live/Muz29.ts
+#EXTINF:-1 group-title="Muziek",Muziek 30
+http://example.invalid/live/Muz30.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 1
+http://example.invalid/live/Doc1.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 2
+http://example.invalid/live/Doc2.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 3
+http://example.invalid/live/Doc3.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 4
+http://example.invalid/live/Doc4.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 5
+http://example.invalid/live/Doc5.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 6
+http://example.invalid/live/Doc6.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 7
+http://example.invalid/live/Doc7.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 8
+http://example.invalid/live/Doc8.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 9
+http://example.invalid/live/Doc9.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 10
+http://example.invalid/live/Doc10.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 11
+http://example.invalid/live/Doc11.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 12
+http://example.invalid/live/Doc12.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 13
+http://example.invalid/live/Doc13.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 14
+http://example.invalid/live/Doc14.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 15
+http://example.invalid/live/Doc15.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 16
+http://example.invalid/live/Doc16.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 17
+http://example.invalid/live/Doc17.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 18
+http://example.invalid/live/Doc18.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 19
+http://example.invalid/live/Doc19.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 20
+http://example.invalid/live/Doc20.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 21
+http://example.invalid/live/Doc21.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 22
+http://example.invalid/live/Doc22.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 23
+http://example.invalid/live/Doc23.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 24
+http://example.invalid/live/Doc24.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 25
+http://example.invalid/live/Doc25.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 26
+http://example.invalid/live/Doc26.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 27
+http://example.invalid/live/Doc27.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 28
+http://example.invalid/live/Doc28.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 29
+http://example.invalid/live/Doc29.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 30
+http://example.invalid/live/Doc30.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 31
+http://example.invalid/live/Doc31.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 32
+http://example.invalid/live/Doc32.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 33
+http://example.invalid/live/Doc33.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 34
+http://example.invalid/live/Doc34.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 35
+http://example.invalid/live/Doc35.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 36
+http://example.invalid/live/Doc36.ts
+#EXTINF:-1 group-title="Documentaires",Documentaires 37
+http://example.invalid/live/Doc37.ts
+#EXTINF:-1 group-title="Nieuws",Nieuws 1
+http://example.invalid/live/Nie1.ts
+#EXTINF:-1 group-title="Nieuws",Nieuws 2
+http://example.invalid/live/Nie2.ts
+#EXTINF:-1 group-title="Nieuws",Nieuws 3
+http://example.invalid/live/Nie3.ts
+#EXTINF:-1 group-title="Nieuws",Nieuws 4
+http://example.invalid/live/Nie4.ts
+#EXTINF:-1 group-title="Nieuws",Nieuws 5
+http://example.invalid/live/Nie5.ts
+#EXTINF:-1 group-title="Nieuws",Nieuws 6
+http://example.invalid/live/Nie6.ts
+#EXTINF:-1 group-title="Nieuws",Nieuws 7
+http://example.invalid/live/Nie7.ts
+#EXTINF:-1 group-title="Nieuws",Nieuws 8
+http://example.invalid/live/Nie8.ts
+#EXTINF:-1 group-title="Nieuws",Nieuws 9
+http://example.invalid/live/Nie9.ts
+#EXTINF:-1 group-title="Nieuws",Nieuws 10
+http://example.invalid/live/Nie10.ts
+#EXTINF:-1 group-title="Nieuws",Nieuws 11
+http://example.invalid/live/Nie11.ts
+#EXTINF:-1 group-title="Regionaal",Regionaal 1
+http://example.invalid/live/Reg1.ts
+#EXTINF:-1 group-title="Regionaal",Regionaal 2
+http://example.invalid/live/Reg2.ts
+#EXTINF:-1 group-title="Regionaal",Regionaal 3
+http://example.invalid/live/Reg3.ts
+#EXTINF:-1 group-title="Regionaal",Regionaal 4
+http://example.invalid/live/Reg4.ts
+#EXTINF:-1 group-title="Regionaal",Regionaal 5
+http://example.invalid/live/Reg5.ts
+#EXTINF:-1 group-title="Regionaal",Regionaal 6
+http://example.invalid/live/Reg6.ts
+#EXTINF:-1 group-title="Regionaal",Regionaal 7
+http://example.invalid/live/Reg7.ts
+#EXTINF:-1 group-title="België",België 1
+http://example.invalid/live/Bel1.ts
+#EXTINF:-1 group-title="België",België 2
+http://example.invalid/live/Bel2.ts
+#EXTINF:-1 group-title="België",België 3
+http://example.invalid/live/Bel3.ts
+#EXTINF:-1 group-title="België",België 4
+http://example.invalid/live/Bel4.ts
+#EXTINF:-1 group-title="België",België 5
+http://example.invalid/live/Bel5.ts
+#EXTINF:-1 group-title="België",België 6
+http://example.invalid/live/Bel6.ts
+#EXTINF:-1 group-title="België",België 7
+http://example.invalid/live/Bel7.ts
+#EXTINF:-1 group-title="België",België 8
+http://example.invalid/live/Bel8.ts
+#EXTINF:-1 group-title="België",België 9
+http://example.invalid/live/Bel9.ts
+#EXTINF:-1 group-title="België",België 10
+http://example.invalid/live/Bel10.ts
+#EXTINF:-1 group-title="België",België 11
+http://example.invalid/live/Bel11.ts
+#EXTINF:-1 group-title="België",België 12
+http://example.invalid/live/Bel12.ts
+#EXTINF:-1 group-title="België",België 13
+http://example.invalid/live/Bel13.ts
+#EXTINF:-1 group-title="België",België 14
+http://example.invalid/live/Bel14.ts
+#EXTINF:-1 group-title="België",België 15
+http://example.invalid/live/Bel15.ts
+#EXTINF:-1 group-title="België",België 16
+http://example.invalid/live/Bel16.ts
+#EXTINF:-1 group-title="België",België 17
+http://example.invalid/live/Bel17.ts
+#EXTINF:-1 group-title="België",België 18
+http://example.invalid/live/Bel18.ts
+#EXTINF:-1 group-title="België",België 19
+http://example.invalid/live/Bel19.ts
+#EXTINF:-1 group-title="België",België 20
+http://example.invalid/live/Bel20.ts
+#EXTINF:-1 group-title="België",België 21
+http://example.invalid/live/Bel21.ts
+#EXTINF:-1 group-title="België",België 22
+http://example.invalid/live/Bel22.ts
+#EXTINF:-1 group-title="België",België 23
+http://example.invalid/live/Bel23.ts
+#EXTINF:-1 group-title="België",België 24
+http://example.invalid/live/Bel24.ts
+#EXTINF:-1 group-title="België",België 25
+http://example.invalid/live/Bel25.ts
+#EXTINF:-1 group-title="België",België 26
+http://example.invalid/live/Bel26.ts
+#EXTINF:-1 group-title="België",België 27
+http://example.invalid/live/Bel27.ts
+#EXTINF:-1 group-title="België",België 28
+http://example.invalid/live/Bel28.ts
+#EXTINF:-1 group-title="België",België 29
+http://example.invalid/live/Bel29.ts
+#EXTINF:-1 group-title="België",België 30
+http://example.invalid/live/Bel30.ts
+#EXTINF:-1 group-title="België",België 31
+http://example.invalid/live/Bel31.ts
+#EXTINF:-1 group-title="België",België 32
+http://example.invalid/live/Bel32.ts
+#EXTINF:-1 group-title="België",België 33
+http://example.invalid/live/Bel33.ts
+#EXTINF:-1 group-title="België",België 34
+http://example.invalid/live/Bel34.ts
+#EXTINF:-1 group-title="België",België 35
+http://example.invalid/live/Bel35.ts
+#EXTINF:-1 group-title="België",België 36
+http://example.invalid/live/Bel36.ts
+#EXTINF:-1 group-title="België",België 37
+http://example.invalid/live/Bel37.ts
+#EXTINF:-1 group-title="Deutschland",Deutschland 1
+http://example.invalid/live/Deu1.ts
+#EXTINF:-1 group-title="Deutschland",Deutschland 2
+http://example.invalid/live/Deu2.ts
+#EXTINF:-1 group-title="Deutschland",Deutschland 3
+http://example.invalid/live/Deu3.ts
+#EXTINF:-1 group-title="Deutschland",Deutschland 4
+http://example.invalid/live/Deu4.ts
+#EXTINF:-1 group-title="Deutschland",Deutschland 5
+http://example.invalid/live/Deu5.ts
+#EXTINF:-1 group-title="Deutschland",Deutschland 6
+http://example.invalid/live/Deu6.ts
+#EXTINF:-1 group-title="Deutschland",Deutschland 7
+http://example.invalid/live/Deu7.ts
+#EXTINF:-1 group-title="Deutschland",Deutschland 8
+http://example.invalid/live/Deu8.ts
+#EXTINF:-1 group-title="Deutschland",Deutschland 9
+http://example.invalid/live/Deu9.ts
+#EXTINF:-1 group-title="Deutschland",Deutschland 10
+http://example.invalid/live/Deu10.ts
+#EXTINF:-1 group-title="Deutschland",Deutschland 11
+http://example.invalid/live/Deu11.ts
+#EXTINF:-1 group-title="Deutschland",Deutschland 12
+http://example.invalid/live/Deu12.ts
+#EXTINF:-1 group-title="Deutschland",Deutschland 13
+http://example.invalid/live/Deu13.ts
+#EXTINF:-1 group-title="Deutschland",Deutschland 14
+http://example.invalid/live/Deu14.ts
+#EXTINF:-1 group-title="Deutschland",Deutschland 15
+http://example.invalid/live/Deu15.ts
+#EXTINF:-1 group-title="Deutschland",Deutschland 16
+http://example.invalid/live/Deu16.ts
+#EXTINF:-1 group-title="Deutschland",Deutschland 17
+http://example.invalid/live/Deu17.ts
+#EXTINF:-1 group-title="Deutschland",Deutschland 18
+http://example.invalid/live/Deu18.ts
+#EXTINF:-1 group-title="Deutschland",Deutschland 19
+http://example.invalid/live/Deu19.ts
+#EXTINF:-1 group-title="Deutschland",Deutschland 20
+http://example.invalid/live/Deu20.ts
+#EXTINF:-1 group-title="Deutschland",Deutschland 21
+http://example.invalid/live/Deu21.ts
+#EXTINF:-1 group-title="Deutschland",Deutschland 22
+http://example.invalid/live/Deu22.ts
+#EXTINF:-1 group-title="Deutschland",Deutschland 23
+http://example.invalid/live/Deu23.ts
+#EXTINF:-1 group-title="France",France 1
+http://example.invalid/live/Fra1.ts
+#EXTINF:-1 group-title="France",France 2
+http://example.invalid/live/Fra2.ts
+#EXTINF:-1 group-title="France",France 3
+http://example.invalid/live/Fra3.ts
+#EXTINF:-1 group-title="France",France 4
+http://example.invalid/live/Fra4.ts
+#EXTINF:-1 group-title="France",France 5
+http://example.invalid/live/Fra5.ts
+#EXTINF:-1 group-title="France",France 6
+http://example.invalid/live/Fra6.ts
+#EXTINF:-1 group-title="France",France 7
+http://example.invalid/live/Fra7.ts
+#EXTINF:-1 group-title="France",France 8
+http://example.invalid/live/Fra8.ts
+#EXTINF:-1 group-title="France",France 9
+http://example.invalid/live/Fra9.ts
+#EXTINF:-1 group-title="France",France 10
+http://example.invalid/live/Fra10.ts
+#EXTINF:-1 group-title="France",France 11
+http://example.invalid/live/Fra11.ts
+#EXTINF:-1 group-title="France",France 12
+http://example.invalid/live/Fra12.ts
+#EXTINF:-1 group-title="France",France 13
+http://example.invalid/live/Fra13.ts
+#EXTINF:-1 group-title="France",France 14
+http://example.invalid/live/Fra14.ts
+#EXTINF:-1 group-title="France",France 15
+http://example.invalid/live/Fra15.ts
+#EXTINF:-1 group-title="France",France 16
+http://example.invalid/live/Fra16.ts
+#EXTINF:-1 group-title="France",France 17
+http://example.invalid/live/Fra17.ts
+#EXTINF:-1 group-title="France",France 18
+http://example.invalid/live/Fra18.ts
+#EXTINF:-1 group-title="France",France 19
+http://example.invalid/live/Fra19.ts
+#EXTINF:-1 group-title="France",France 20
+http://example.invalid/live/Fra20.ts
+#EXTINF:-1 group-title="France",France 21
+http://example.invalid/live/Fra21.ts
+#EXTINF:-1 group-title="España",España 1
+http://example.invalid/live/Esp1.ts
+#EXTINF:-1 group-title="España",España 2
+http://example.invalid/live/Esp2.ts
+#EXTINF:-1 group-title="España",España 3
+http://example.invalid/live/Esp3.ts
+#EXTINF:-1 group-title="España",España 4
+http://example.invalid/live/Esp4.ts
+#EXTINF:-1 group-title="España",España 5
+http://example.invalid/live/Esp5.ts
+#EXTINF:-1 group-title="España",España 6
+http://example.invalid/live/Esp6.ts
+#EXTINF:-1 group-title="España",España 7
+http://example.invalid/live/Esp7.ts
+#EXTINF:-1 group-title="España",España 8
+http://example.invalid/live/Esp8.ts
+#EXTINF:-1 group-title="España",España 9
+http://example.invalid/live/Esp9.ts
+#EXTINF:-1 group-title="España",España 10
+http://example.invalid/live/Esp10.ts
+#EXTINF:-1 group-title="España",España 11
+http://example.invalid/live/Esp11.ts
+#EXTINF:-1 group-title="España",España 12
+http://example.invalid/live/Esp12.ts
+#EXTINF:-1 group-title="España",España 13
+http://example.invalid/live/Esp13.ts
+#EXTINF:-1 group-title="España",España 14
+http://example.invalid/live/Esp14.ts
+#EXTINF:-1 group-title="España",España 15
+http://example.invalid/live/Esp15.ts
+#EXTINF:-1 group-title="España",España 16
+http://example.invalid/live/Esp16.ts
+#EXTINF:-1 group-title="España",España 17
+http://example.invalid/live/Esp17.ts
+#EXTINF:-1 group-title="España",España 18
+http://example.invalid/live/Esp18.ts
+#EXTINF:-1 group-title="España",España 19
+http://example.invalid/live/Esp19.ts
+#EXTINF:-1 group-title="Italia",Italia 1
+http://example.invalid/live/Ita1.ts
+#EXTINF:-1 group-title="Italia",Italia 2
+http://example.invalid/live/Ita2.ts
+#EXTINF:-1 group-title="Italia",Italia 3
+http://example.invalid/live/Ita3.ts
+#EXTINF:-1 group-title="Italia",Italia 4
+http://example.invalid/live/Ita4.ts
+#EXTINF:-1 group-title="Italia",Italia 5
+http://example.invalid/live/Ita5.ts
+#EXTINF:-1 group-title="Italia",Italia 6
+http://example.invalid/live/Ita6.ts
+#EXTINF:-1 group-title="Italia",Italia 7
+http://example.invalid/live/Ita7.ts
+#EXTINF:-1 group-title="Italia",Italia 8
+http://example.invalid/live/Ita8.ts
+#EXTINF:-1 group-title="Italia",Italia 9
+http://example.invalid/live/Ita9.ts
+#EXTINF:-1 group-title="Italia",Italia 10
+http://example.invalid/live/Ita10.ts
+#EXTINF:-1 group-title="Italia",Italia 11
+http://example.invalid/live/Ita11.ts
+#EXTINF:-1 group-title="Italia",Italia 12
+http://example.invalid/live/Ita12.ts
+#EXTINF:-1 group-title="Italia",Italia 13
+http://example.invalid/live/Ita13.ts
+#EXTINF:-1 group-title="Italia",Italia 14
+http://example.invalid/live/Ita14.ts
+#EXTINF:-1 group-title="Italia",Italia 15
+http://example.invalid/live/Ita15.ts
+#EXTINF:-1 group-title="Italia",Italia 16
+http://example.invalid/live/Ita16.ts
+#EXTINF:-1 group-title="Italia",Italia 17
+http://example.invalid/live/Ita17.ts
+#EXTINF:-1 group-title="Italia",Italia 18
+http://example.invalid/live/Ita18.ts
+#EXTINF:-1 group-title="Italia",Italia 19
+http://example.invalid/live/Ita19.ts
+#EXTINF:-1 group-title="Italia",Italia 20
+http://example.invalid/live/Ita20.ts
+#EXTINF:-1 group-title="Italia",Italia 21
+http://example.invalid/live/Ita21.ts
+#EXTINF:-1 group-title="Italia",Italia 22
+http://example.invalid/live/Ita22.ts
+#EXTINF:-1 group-title="Italia",Italia 23
+http://example.invalid/live/Ita23.ts
+#EXTINF:-1 group-title="Italia",Italia 24
+http://example.invalid/live/Ita24.ts
+#EXTINF:-1 group-title="Italia",Italia 25
+http://example.invalid/live/Ita25.ts
+#EXTINF:-1 group-title="Italia",Italia 26
+http://example.invalid/live/Ita26.ts
+#EXTINF:-1 group-title="Italia",Italia 27
+http://example.invalid/live/Ita27.ts
+#EXTINF:-1 group-title="Italia",Italia 28
+http://example.invalid/live/Ita28.ts
+#EXTINF:-1 group-title="Italia",Italia 29
+http://example.invalid/live/Ita29.ts
+#EXTINF:-1 group-title="Italia",Italia 30
+http://example.invalid/live/Ita30.ts
+#EXTINF:-1 group-title="Italia",Italia 31
+http://example.invalid/live/Ita31.ts
+#EXTINF:-1 group-title="Italia",Italia 32
+http://example.invalid/live/Ita32.ts
+#EXTINF:-1 group-title="Italia",Italia 33
+http://example.invalid/live/Ita33.ts
+#EXTINF:-1 group-title="Italia",Italia 34
+http://example.invalid/live/Ita34.ts
+#EXTINF:-1 group-title="Italia",Italia 35
+http://example.invalid/live/Ita35.ts
+#EXTINF:-1 group-title="Italia",Italia 36
+http://example.invalid/live/Ita36.ts
+#EXTINF:-1 group-title="Italia",Italia 37
+http://example.invalid/live/Ita37.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 1
+http://example.invalid/live/Uni1.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 2
+http://example.invalid/live/Uni2.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 3
+http://example.invalid/live/Uni3.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 4
+http://example.invalid/live/Uni4.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 5
+http://example.invalid/live/Uni5.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 6
+http://example.invalid/live/Uni6.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 7
+http://example.invalid/live/Uni7.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 8
+http://example.invalid/live/Uni8.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 9
+http://example.invalid/live/Uni9.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 10
+http://example.invalid/live/Uni10.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 11
+http://example.invalid/live/Uni11.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 12
+http://example.invalid/live/Uni12.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 13
+http://example.invalid/live/Uni13.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 14
+http://example.invalid/live/Uni14.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 15
+http://example.invalid/live/Uni15.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 16
+http://example.invalid/live/Uni16.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 17
+http://example.invalid/live/Uni17.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 18
+http://example.invalid/live/Uni18.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 19
+http://example.invalid/live/Uni19.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 20
+http://example.invalid/live/Uni20.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 21
+http://example.invalid/live/Uni21.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 22
+http://example.invalid/live/Uni22.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 23
+http://example.invalid/live/Uni23.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 24
+http://example.invalid/live/Uni24.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 25
+http://example.invalid/live/Uni25.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 26
+http://example.invalid/live/Uni26.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 27
+http://example.invalid/live/Uni27.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 28
+http://example.invalid/live/Uni28.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 29
+http://example.invalid/live/Uni29.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 30
+http://example.invalid/live/Uni30.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 31
+http://example.invalid/live/Uni31.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 32
+http://example.invalid/live/Uni32.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 33
+http://example.invalid/live/Uni33.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 34
+http://example.invalid/live/Uni34.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 35
+http://example.invalid/live/Uni35.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 36
+http://example.invalid/live/Uni36.ts
+#EXTINF:-1 group-title="United Kingdom",United Kingdom 37
+http://example.invalid/live/Uni37.ts
+#EXTINF:-1 group-title="Nieuw",IJstijd aan Zee (2015)
+http://example.invalid/movie/Nieuw0.mp4
+#EXTINF:-1 group-title="Nieuw",Het Stille Water (2016)
+http://example.invalid/movie/Nieuw1.mp4
+#EXTINF:-1 group-title="Nieuw",Vuurtoren (2017)
+http://example.invalid/movie/Nieuw2.mp4
+#EXTINF:-1 group-title="Nieuw",Onder de Klokken (2018)
+http://example.invalid/movie/Nieuw3.mp4
+#EXTINF:-1 group-title="Nieuw",Nachtvlucht (2019)
+http://example.invalid/movie/Nieuw4.mp4
+#EXTINF:-1 group-title="Nieuw",Zeven Zomers (2020)
+http://example.invalid/movie/Nieuw5.mp4
+#EXTINF:-1 group-title="Nieuw",De Kaartenmaker (2021)
+http://example.invalid/movie/Nieuw6.mp4
+#EXTINF:-1 group-title="Nieuw",Ruis (2022)
+http://example.invalid/movie/Nieuw7.mp4
+#EXTINF:-1 group-title="Nieuw",De Laatste Brug (2023)
+http://example.invalid/movie/Nieuw8.mp4
+#EXTINF:-1 group-title="Actie",Nachtvlucht (2015)
+http://example.invalid/movie/Actie0.mp4
+#EXTINF:-1 group-title="Actie",Het Stille Water (2016)
+http://example.invalid/movie/Actie1.mp4
+#EXTINF:-1 group-title="Actie",De Laatste Brug (2017)
+http://example.invalid/movie/Actie2.mp4
+#EXTINF:-1 group-title="Actie",Ruis (2018)
+http://example.invalid/movie/Actie3.mp4
+#EXTINF:-1 group-title="Actie",De Kaartenmaker (2019)
+http://example.invalid/movie/Actie4.mp4
+#EXTINF:-1 group-title="Actie",IJstijd aan Zee (2020)
+http://example.invalid/movie/Actie5.mp4
+#EXTINF:-1 group-title="Actie",Vuurtoren (2021)
+http://example.invalid/movie/Actie6.mp4
+#EXTINF:-1 group-title="Actie",Zeven Zomers (2022)
+http://example.invalid/movie/Actie7.mp4
+#EXTINF:-1 group-title="Actie",Winterlicht (2023)
+http://example.invalid/movie/Actie8.mp4
+#EXTINF:-1 group-title="Drama",IJstijd aan Zee (2015)
+http://example.invalid/movie/Drama0.mp4
+#EXTINF:-1 group-title="Drama",Winterlicht (2016)
+http://example.invalid/movie/Drama1.mp4
+#EXTINF:-1 group-title="Drama",De Kaartenmaker (2017)
+http://example.invalid/movie/Drama2.mp4
+#EXTINF:-1 group-title="Drama",Nachtvlucht (2018)
+http://example.invalid/movie/Drama3.mp4
+#EXTINF:-1 group-title="Drama",Het Stille Water (2019)
+http://example.invalid/movie/Drama4.mp4
+#EXTINF:-1 group-title="Drama",De Laatste Brug (2020)
+http://example.invalid/movie/Drama5.mp4
+#EXTINF:-1 group-title="Drama",Zeven Zomers (2021)
+http://example.invalid/movie/Drama6.mp4
+#EXTINF:-1 group-title="Drama",Vuurtoren (2022)
+http://example.invalid/movie/Drama7.mp4
+#EXTINF:-1 group-title="Drama",Ruis (2023)
+http://example.invalid/movie/Drama8.mp4
+#EXTINF:-1 group-title="Familie",Vuurtoren (2015)
+http://example.invalid/movie/Familie0.mp4
+#EXTINF:-1 group-title="Familie",Zeven Zomers (2016)
+http://example.invalid/movie/Familie1.mp4
+#EXTINF:-1 group-title="Familie",IJstijd aan Zee (2017)
+http://example.invalid/movie/Familie2.mp4
+#EXTINF:-1 group-title="Familie",De Kaartenmaker (2018)
+http://example.invalid/movie/Familie3.mp4
+#EXTINF:-1 group-title="Familie",Onder de Klokken (2019)
+http://example.invalid/movie/Familie4.mp4
+#EXTINF:-1 group-title="Familie",Het Stille Water (2020)
+http://example.invalid/movie/Familie5.mp4
+#EXTINF:-1 group-title="Familie",Winterlicht (2021)
+http://example.invalid/movie/Familie6.mp4
+#EXTINF:-1 group-title="Familie",Ruis (2022)
+http://example.invalid/movie/Familie7.mp4
+#EXTINF:-1 group-title="Familie",Nachtvlucht (2023)
+http://example.invalid/movie/Familie8.mp4
+#EXTINF:-1 group-title="Nederlandse series",Havenstad (2024) S01E01
+http://example.invalid/series/Have101.mp4
+#EXTINF:-1 group-title="Nederlandse series",Havenstad (2024) S01E02
+http://example.invalid/series/Have102.mp4
+#EXTINF:-1 group-title="Nederlandse series",Havenstad (2024) S01E03
+http://example.invalid/series/Have103.mp4
+#EXTINF:-1 group-title="Nederlandse series",Havenstad (2024) S01E04
+http://example.invalid/series/Have104.mp4
+#EXTINF:-1 group-title="Nederlandse series",Havenstad (2024) S01E05
+http://example.invalid/series/Have105.mp4
+#EXTINF:-1 group-title="Nederlandse series",Havenstad (2024) S01E06
+http://example.invalid/series/Have106.mp4
+#EXTINF:-1 group-title="Nederlandse series",Havenstad (2024) S01E07
+http://example.invalid/series/Have107.mp4
+#EXTINF:-1 group-title="Nederlandse series",Havenstad (2024) S01E08
+http://example.invalid/series/Have108.mp4
+#EXTINF:-1 group-title="Nederlandse series",Havenstad (2024) S02E01
+http://example.invalid/series/Have201.mp4
+#EXTINF:-1 group-title="Nederlandse series",Havenstad (2024) S02E02
+http://example.invalid/series/Have202.mp4
+#EXTINF:-1 group-title="Nederlandse series",Havenstad (2024) S02E03
+http://example.invalid/series/Have203.mp4
+#EXTINF:-1 group-title="Nederlandse series",Havenstad (2024) S02E04
+http://example.invalid/series/Have204.mp4
+#EXTINF:-1 group-title="Nederlandse series",Havenstad (2024) S02E05
+http://example.invalid/series/Have205.mp4
+#EXTINF:-1 group-title="Nederlandse series",Havenstad (2024) S02E06
+http://example.invalid/series/Have206.mp4
+#EXTINF:-1 group-title="Nederlandse series",Havenstad (2024) S02E07
+http://example.invalid/series/Have207.mp4
+#EXTINF:-1 group-title="Nederlandse series",Havenstad (2024) S02E08
+http://example.invalid/series/Have208.mp4
+#EXTINF:-1 group-title="Nederlandse series",De Dijkgraaf (2022) S01E01
+http://example.invalid/series/De D101.mp4
+#EXTINF:-1 group-title="Nederlandse series",De Dijkgraaf (2022) S01E02
+http://example.invalid/series/De D102.mp4
+#EXTINF:-1 group-title="Nederlandse series",De Dijkgraaf (2022) S01E03
+http://example.invalid/series/De D103.mp4
+#EXTINF:-1 group-title="Nederlandse series",De Dijkgraaf (2022) S01E04
+http://example.invalid/series/De D104.mp4
+#EXTINF:-1 group-title="Nederlandse series",De Dijkgraaf (2022) S01E05
+http://example.invalid/series/De D105.mp4
+#EXTINF:-1 group-title="Nederlandse series",De Dijkgraaf (2022) S01E06
+http://example.invalid/series/De D106.mp4
+#EXTINF:-1 group-title="Nederlandse series",De Dijkgraaf (2022) S02E01
+http://example.invalid/series/De D201.mp4
+#EXTINF:-1 group-title="Nederlandse series",De Dijkgraaf (2022) S02E02
+http://example.invalid/series/De D202.mp4
+#EXTINF:-1 group-title="Nederlandse series",De Dijkgraaf (2022) S02E03
+http://example.invalid/series/De D203.mp4
+#EXTINF:-1 group-title="Nederlandse series",De Dijkgraaf (2022) S02E04
+http://example.invalid/series/De D204.mp4
+#EXTINF:-1 group-title="Nederlandse series",De Dijkgraaf (2022) S02E05
+http://example.invalid/series/De D205.mp4
+#EXTINF:-1 group-title="Nederlandse series",De Dijkgraaf (2022) S02E06
+http://example.invalid/series/De D206.mp4
+#EXTINF:-1 group-title="Nederlandse series",De Dijkgraaf (2022) S03E01
+http://example.invalid/series/De D301.mp4
+#EXTINF:-1 group-title="Nederlandse series",De Dijkgraaf (2022) S03E02
+http://example.invalid/series/De D302.mp4
+#EXTINF:-1 group-title="Nederlandse series",De Dijkgraaf (2022) S03E03
+http://example.invalid/series/De D303.mp4
+#EXTINF:-1 group-title="Nederlandse series",De Dijkgraaf (2022) S03E04
+http://example.invalid/series/De D304.mp4
+#EXTINF:-1 group-title="Nederlandse series",De Dijkgraaf (2022) S03E05
+http://example.invalid/series/De D305.mp4
+#EXTINF:-1 group-title="Nederlandse series",De Dijkgraaf (2022) S03E06
+http://example.invalid/series/De D306.mp4
+#EXTINF:-1 group-title="Nederlandse series",Polderblues (2025) S01E01
+http://example.invalid/series/Pold101.mp4
+#EXTINF:-1 group-title="Nederlandse series",Polderblues (2025) S01E02
+http://example.invalid/series/Pold102.mp4
+#EXTINF:-1 group-title="Nederlandse series",Polderblues (2025) S01E03
+http://example.invalid/series/Pold103.mp4
+#EXTINF:-1 group-title="Nederlandse series",Polderblues (2025) S01E04
+http://example.invalid/series/Pold104.mp4
+#EXTINF:-1 group-title="Nederlandse series",Polderblues (2025) S01E05
+http://example.invalid/series/Pold105.mp4
+#EXTINF:-1 group-title="Nederlandse series",Polderblues (2025) S01E06
+http://example.invalid/series/Pold106.mp4
+#EXTINF:-1 group-title="Nederlandse series",Polderblues (2025) S01E07
+http://example.invalid/series/Pold107.mp4
+#EXTINF:-1 group-title="Nederlandse series",Polderblues (2025) S01E08
+http://example.invalid/series/Pold108.mp4
+#EXTINF:-1 group-title="Nederlandse series",Polderblues (2025) S01E09
+http://example.invalid/series/Pold109.mp4
+#EXTINF:-1 group-title="Nederlandse series",Polderblues (2025) S01E10
+http://example.invalid/series/Pold110.mp4

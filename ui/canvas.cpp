@@ -1,0 +1,162 @@
+#include "ui/canvas.hpp"
+#include "core/text.hpp"
+#include <algorithm>
+#include <cmath>
+#include <fstream>
+#include <iterator>
+#define STB_TRUETYPE_IMPLEMENTATION
+#define STBTT_STATIC
+#include "third_party/stb_truetype.h"
+#define STB_IMAGE_IMPLEMENTATION
+#define STB_IMAGE_STATIC
+#define STBI_ONLY_JPEG
+#define STBI_ONLY_PNG
+#include "third_party/stb_image.h"
+
+namespace ui4 {
+std::shared_ptr<Image> Image::decode(const std::string& b) {
+    int w, h, n;
+    if (b.empty() || !stbi_info_from_memory((const stbi_uc*)b.data(), (int)b.size(), &w, &h, &n) || w > 8192 || h > 8192) return nullptr;
+    stbi_uc* d = stbi_load_from_memory((const stbi_uc*)b.data(), (int)b.size(), &w, &h, &n, 4);
+    if (!d) return nullptr;
+    auto img = std::make_shared<Image>();
+    img->w = w; img->h = h; img->px.resize((size_t)w * h);
+    for (size_t i = 0; i < img->px.size(); i++) img->px[i] = (uint32_t)d[i * 4 + 3] << 24 | (uint32_t)d[i * 4] << 16 | (uint32_t)d[i * 4 + 1] << 8 | d[i * 4 + 2];
+    stbi_image_free(d);
+    return img;
+}
+
+struct Fonts::Face { std::string data; stbtt_fontinfo info; };
+Fonts::Fonts() = default;
+Fonts::~Fonts() = default;
+bool Fonts::load(const std::string& dir) {
+    const char* w[3] = { "400", "600", "800" };
+    for (int i = 0; i < 3; i++) for (auto set : { "latin", "cyrillic" }) {
+        std::ifstream f(dir + "/inter-" + set + "-" + w[i] + ".ttf", std::ios::binary);
+        auto face = std::make_unique<Face>();
+        face->data.assign(std::istreambuf_iterator<char>(f), {});
+        auto p = (const unsigned char*)face->data.data();
+        if (face->data.empty() || !stbtt_InitFont(&face->info, p, stbtt_GetFontOffsetForIndex(p, 0))) return false;
+        faces[i].push_back(std::move(face));
+    }
+    return true;
+}
+const Fonts::Glyph& Fonts::glyph(uint32_t cp, Weight w, int size) {
+    uint64_t key = (uint64_t)cp << 20 | (uint64_t)size << 4 | (uint64_t)w;
+    auto it = cache.find(key);
+    if (it != cache.end()) return it->second;
+    Glyph g;
+    Face* f = faces[w][0].get(); int id = 0;
+    for (auto& x : faces[w]) if ((id = stbtt_FindGlyphIndex(&x->info, (int)cp))) { f = x.get(); break; }
+    float s = stbtt_ScaleForMappingEmToPixels(&f->info, (float)size);
+    int adv, lsb;
+    stbtt_GetGlyphHMetrics(&f->info, id, &adv, &lsb);
+    g.advance = adv * s;
+    if (unsigned char* b = stbtt_GetGlyphBitmap(&f->info, s, s, id, &g.w, &g.h, &g.x, &g.y)) { g.a.assign(b, b + (size_t)g.w * g.h); stbtt_FreeBitmap(b, nullptr); }
+    return cache.emplace(key, std::move(g)).first->second;
+}
+float Fonts::ascent(Weight w, int size) const {
+    int a, d, l;
+    stbtt_GetFontVMetrics(&faces[w][0]->info, &a, &d, &l);
+    return a * stbtt_ScaleForMappingEmToPixels(&faces[w][0]->info, (float)size);
+}
+
+Canvas::Canvas(int w_, int h_, Fonts& f) : w(w_), h(h_), px((size_t)w_ * h_), fonts(f) { unclip(); }
+void Canvas::unclip() { cx0 = cy0 = 0; cx1 = w; cy1 = h; }
+void Canvas::clip(Rect r) { cx0 = std::max(0, (int)r.x); cy0 = std::max(0, (int)r.y); cx1 = std::min(w, (int)(r.x + r.w)); cy1 = std::min(h, (int)(r.y + r.h)); }
+static inline uint32_t blend(uint32_t d, const Color& c) {
+    float a = c.a > 1 ? 1 : c.a, k = (1 - a);
+    auto ch = [&](int s, float v) { return (uint32_t)((d >> s & 255) * k + v * 255 * a + .5f) << s; };
+    return 0xFF000000u | ch(16, c.r) | ch(8, c.g) | ch(0, c.b);
+}
+template <class F> void Canvas::shade(Rect r, F f) {
+    int x0 = std::max(cx0, (int)std::floor(r.x)), x1 = std::min(cx1, (int)std::ceil(r.x + r.w)), y0 = std::max(cy0, (int)std::floor(r.y)), y1 = std::min(cy1, (int)std::ceil(r.y + r.h));
+    for (int y = y0; y < y1; y++) { uint32_t* p = &px[(size_t)y * w]; for (int x = x0; x < x1; x++) { Color c = f(x + .5f, y + .5f); if (c.a > .002f) p[x] = blend(p[x], c); } }
+}
+void Canvas::clear(Color c) { std::fill(px.begin(), px.end(), blend(0, c)); }
+static inline float sdBox(float x, float y, const Rect& r, float rad) {
+    float qx = std::fabs(x - r.x - r.w / 2) - r.w / 2 + rad, qy = std::fabs(y - r.y - r.h / 2) - r.h / 2 + rad;
+    float ax = std::max(qx, 0.f), ay = std::max(qy, 0.f);
+    return (ax > 0 && ay > 0 ? std::sqrt(ax * ax + ay * ay) : std::max(ax, ay)) + std::min(std::max(qx, qy), 0.f) - rad;
+}
+static inline float edge(float d) { return std::clamp(.5f - d, 0.f, 1.f); }
+void Canvas::glow(float x, float y, float rad, Color c) {
+    shade({ x - rad, y - rad, rad * 2, rad * 2 }, [&](float px_, float py) { float d = 1 - std::sqrt((px_ - x) * (px_ - x) + (py - y) * (py - y)) / rad; Color k = c; k.a = d > 0 ? c.a * d * d * (3 - 2 * d) : 0; return k; });
+}
+void Canvas::glowIn(Rect r, float corner, float x, float y, float rad, Color c) {
+    shade(r, [&](float px_, float py) { float d = 1 - std::sqrt((px_ - x) * (px_ - x) + (py - y) * (py - y)) / rad; Color k = c; k.a = d > 0 ? c.a * d * d * (3 - 2 * d) * edge(sdBox(px_, py, r, corner)) : 0; return k; });
+}
+void Canvas::box(Rect r, float rad, Color a, Color b) {
+    shade(r, [&](float x, float y) { float t = (y - r.y) / r.h, e = edge(sdBox(x, y, r, rad)); return Color{ a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, (a.a + (b.a - a.a) * t) * e }; });
+}
+void Canvas::border(Rect r, float rad, float bw, Color c) {
+    shade({ r.x - 1, r.y - 1, r.w + 2, r.h + 2 }, [&](float x, float y) { float d = sdBox(x, y, r, rad); Color k = c; k.a *= edge(d) * edge(-d - bw); return k; });
+}
+void Canvas::shadow(Rect r, float rad, float blur, Color c) {
+    shade({ r.x - blur, r.y - blur, r.w + 2 * blur, r.h + 2 * blur }, [&](float x, float y) { float t = std::clamp(1 - sdBox(x, y, r, rad) / blur, 0.f, 1.f); Color k = c; k.a *= t * t; return k; });
+}
+void Canvas::line(float x1, float y1, float x2, float y2, float lw, Color c) {
+    float dx = x2 - x1, dy = y2 - y1, len = dx * dx + dy * dy, m = lw / 2 + 1;
+    shade({ std::min(x1, x2) - m, std::min(y1, y2) - m, std::fabs(dx) + 2 * m, std::fabs(dy) + 2 * m }, [&](float x, float y) {
+        float t = len > 0 ? std::clamp(((x - x1) * dx + (y - y1) * dy) / len, 0.f, 1.f) : 0, ex = x - x1 - dx * t, ey = y - y1 - dy * t; Color k = c; k.a *= edge(std::sqrt(ex * ex + ey * ey) - lw / 2); return k; });
+}
+void Canvas::triangle(float x1, float y1, float x2, float y2, float x3, float y3, Color c) {
+    auto side = [](float ax, float ay, float bx, float by, float x, float y) { float dx = bx - ax, dy = by - ay; return ((x - ax) * dy - (y - ay) * dx) / std::sqrt(dx * dx + dy * dy); };
+    float sign = side(x1, y1, x2, y2, x3, y3) > 0 ? -1.f : 1.f;
+    float l = std::min({ x1, x2, x3 }), t = std::min({ y1, y2, y3 });
+    shade({ l, t, std::max({ x1, x2, x3 }) - l, std::max({ y1, y2, y3 }) - t }, [&](float x, float y) {
+        float d = std::max({ side(x1, y1, x2, y2, x, y) * sign, side(x2, y2, x3, y3, x, y) * sign, side(x3, y3, x1, y1, x, y) * sign }); Color k = c; k.a *= edge(d); return k; });
+}
+void Canvas::image(const Image& im, Rect r, float rad, bool cover) {
+    if (!im.w || !im.h) return;
+    float s = cover ? std::max(r.w / im.w, r.h / im.h) : std::min(r.w / im.w, r.h / im.h);
+    float ox = r.x + (r.w - im.w * s) / 2, oy = r.y + (r.h - im.h * s) / 2;
+    int step = std::max(1, (int)(1 / s));                         // large pictures: average instead of picking one pixel
+    shade(r, [&](float x, float y) {
+        float u = (x - ox) / s, v = (y - oy) / s;
+        if (u < 0 || v < 0 || u >= im.w || v >= im.h) return Color{ 0, 0, 0, 0 };
+        float R = 0, G = 0, B = 0, A = 0; int n = 0;
+        auto add = [&](int ix, int iy, float f) { uint32_t p = im.px[(size_t)std::clamp(iy, 0, im.h - 1) * im.w + std::clamp(ix, 0, im.w - 1)]; float a = (p >> 24) / 255.f * f; R += (p >> 16 & 255) * a; G += (p >> 8 & 255) * a; B += (p & 255) * a; A += a; };
+        if (step == 1) { float fx = u - .5f, fy = v - .5f; int ix = (int)std::floor(fx), iy = (int)std::floor(fy); fx -= ix; fy -= iy; add(ix, iy, (1 - fx) * (1 - fy)); add(ix + 1, iy, fx * (1 - fy)); add(ix, iy + 1, (1 - fx) * fy); add(ix + 1, iy + 1, fx * fy); n = 1; }
+        else for (int j = 0; j < step; j++) for (int i = 0; i < step; i++, n++) add((int)u + i - step / 2, (int)v + j - step / 2, 1);
+        if (A <= 0) return Color{ 0, 0, 0, 0 };
+        return Color{ R / A / 255, G / A / 255, B / A / 255, A / n * edge(sdBox(x, y, r, rad)) };
+    });
+}
+float Canvas::measure(std::string_view s, int size, Fonts::Weight wt) { float x = 0; for (size_t i = 0; i < s.size();) x += fonts.glyph(nextCodepoint(s, i), wt, size).advance; return x; }
+float Canvas::text(float x, float base, std::string_view s, int size, Fonts::Weight wt, Color c, float maxW) {
+    std::string cut;
+    if (maxW > 0 && measure(s, size, wt) > maxW) {
+        float room = maxW - measure("…", size, wt), used = 0; size_t end = 0;
+        for (size_t i = 0; i < s.size();) { used += fonts.glyph(nextCodepoint(s, i), wt, size).advance; if (used > room) break; end = i; }
+        s = cut = trim(s.substr(0, end)) + "…";
+    }
+    float sx = x;
+    for (size_t i = 0; i < s.size();) {
+        const auto& g = fonts.glyph(nextCodepoint(s, i), wt, size);
+        int gx = (int)std::lround(x) + g.x, gy = (int)std::lround(base) + g.y;
+        for (int j = std::max(0, cy0 - gy); j < g.h && gy + j < cy1; j++) for (int k = std::max(0, cx0 - gx); k < g.w && gx + k < cx1; k++)
+            if (uint8_t a = g.a[(size_t)j * g.w + k]) { Color q = c; q.a *= a / 255.f; auto& p = px[(size_t)(gy + j) * w + gx + k]; p = blend(p, q); }
+        x += g.advance;
+    }
+    return x - sx;
+}
+float Canvas::paragraph(float x, float base, float width, std::string_view s, int size, Fonts::Weight wt, Color c, int lh, int maxLines, bool center) {
+    std::vector<std::string> lines; std::string cur;
+    size_t i = 0;
+    while (i < s.size() && (int)lines.size() < maxLines) {
+        size_t e = std::min(s.find_first_of(" \n", i), s.size());
+        std::string word(s.substr(i, e - i)), next = cur.empty() ? word : cur + " " + word;
+        bool brk = e < s.size() && s[e] == '\n';
+        if (!cur.empty() && measure(next, size, wt) > width) {
+            if ((int)lines.size() == maxLines - 1) { lines.push_back(cur + " " + std::string(s.substr(i))); cur.clear(); break; }     // rest: cut with …
+            lines.push_back(cur); next = word;
+        }
+        cur = next; i = e + 1;
+        if (brk) { lines.push_back(cur); cur.clear(); }
+    }
+    if (!cur.empty() && (int)lines.size() < maxLines) lines.push_back(cur);
+    for (size_t n = 0; n < lines.size(); n++) text(center ? x + std::max(0.f, (width - measure(lines[n], size, wt)) / 2) : x, base + n * lh, lines[n], size, wt, c, width);
+    return (float)lines.size() * lh;
+}
+}
