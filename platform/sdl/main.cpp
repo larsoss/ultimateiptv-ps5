@@ -488,7 +488,7 @@ int main(int, char**) { STEP("main");
     // ---- settings
     static const std::vector<std::string> LANGS = { "nl", "en", "de", "fr", "es", "it", "pt", "pl", "tr", "ar", "ru", "uk", "sv", "da", "no", "fi", "ro", "hu", "cs", "el", "bg", "hr", "sr", "he", "ja", "ko", "zh" };
     static const std::vector<std::string> APP = { "nl", "en", "de", "fr", "es" };
-    std::string setupAddress; License license; std::string deviceId; long long licenseAt = 0; auto nowMs = [] { return (long long)std::time(nullptr) * 1000; };
+    std::string setupAddress; License license; std::string deviceId; long long licenseAt = 0, paidAt = 0; bool askingPaid = false; auto nowMs = [] { return (long long)std::time(nullptr) * 1000; };
     license.load(readFile(folder() + "/license.json"));
     auto count = [&](size_t n) { std::string s = std::to_string(n); for (int i = (int)s.size() - 3; i > 0; i -= 3) s.insert((size_t)i, account.lang == "en" ? "," : account.lang == "fr" ? " " : "."); return s; };
     auto day = [&](long long ms) { std::time_t t = (std::time_t)(ms / 1000); std::tm l{}; localtime_r(&t, &l); char b[40]; std::snprintf(b, sizeof b, "%02d-%02d-%04d", l.tm_mday, l.tm_mon + 1, l.tm_year + 1900); return std::string(b); };
@@ -541,6 +541,18 @@ int main(int, char**) { STEP("main");
         const std::string lang = account.lang; auto st = license.state(nowMs()); bool shut = st == License::Expired; if (shut) { watching->stop(); app.setWall(showLicense()); } else app.setWall({});
         app.setLicenseText(st == License::Trial ? licenseText() : "", st == License::Trial ? (license.free ? L5("Later wordt de app betaald", "Later the app becomes paid", "Später wird die App kostenpflichtig", "Plus tard l’app deviendra payante", "Más adelante la app será de pago") : L5("Activeren op ultimateiptvapp.com", "Activate on ultimateiptvapp.com", "Aktivieren auf ultimateiptvapp.com", "Activer sur ultimateiptvapp.com", "Actívala en ultimateiptvapp.com")) + " · code " + license.code : ""); };
     auto checkLicense = [&] { licenseAt = nowMs(); web->post([&, l = license, id = deviceId]() mutable { auto a = web->web()(licenseRequest(l, id, APP_VERSION)); bool ok = a.ok() && l.take(a.body, (long long)std::time(nullptr) * 1000); LOG("licence: %s", ok ? (l.status + (l.free ? ", free test" : l.tester ? ", tester" : "")).c_str() : ("no answer " + a.error).c_str()); later.post([&, l, ok] { if (ok) { license = l; writeFile(folder() + "/license.json", license.save()); } else licenseAt = nowMs() - 6 * 3600000 + 60000; seeLicense(); }); }); };
+    // Paying happens on the phone: ask every few seconds while the code is on the screen, every minute in the menus, now and then during a film.
+    auto checkPaid = [&](long long now) {
+        auto st = license.state(now); if (askingPaid || license.code.empty() || license.free || (st != License::Trial && st != License::Expired)) return;
+        if (now - paidAt < (st == License::Expired || app.showsCard(license.code) ? 6000 : watching->on() ? 300000 : 60000)) return;
+        askingPaid = true; paidAt = now;
+        phoneWork->post([&, l = license, st]() mutable {
+            auto a = phoneWork->web()(paidRequest(l)); bool ok = a.ok() && l.take(a.body, (long long)std::time(nullptr) * 1000);
+            later.post([&, l, ok, st] {
+                askingPaid = false; if (!ok || l.code != license.code || (l.status == license.status && l.paidUntil == license.paidUntil && l.trialEnds == license.trialEnds)) return;
+                bool card = app.showsCard(license.code); license = l; writeFile(folder() + "/license.json", license.save()); seeLicense(); LOG("licence: %s, seen at once", l.status.c_str());
+                if (license.state(nowMs()) == License::Active) { const std::string lang = account.lang; if (card) app.setCard(showLicense()); message = L5("Betaling ontvangen. Bedankt! Deze PS5 is geactiveerd.", "Payment received. Thank you! This PS5 is activated.", "Zahlung erhalten. Danke! Diese PS5 ist aktiviert.", "Paiement reçu. Merci ! Cette PS5 est activée.", "Pago recibido. ¡Gracias! Esta PS5 está activada."); messageUntil = SDL_GetTicks() + 8000; }
+                wake(); }); }); };
     app.onWallCheck = [&] { checkLicense(); };
     {                                                                                                             // the same PS5 keeps the same licence, also after installing again
         deviceId = trim(readFile(folder() + "/device"));
@@ -779,7 +791,8 @@ int main(int, char**) { STEP("main");
             app.setLanguage(account.lang); app.setSetup(have && status.empty() ? "" : address, status);
         }
         if (freshNow && !started) { started = true; Play p; if (prefs.startLast && !app.walled() && !prefs.last.empty() && app.screen() == App::Menu && app.openChannel(prefs.last, p)) wanted = p; }
-        if (licensed && nowMs() - licenseAt > (license.state(nowMs()) == License::Expired ? 8000LL : 6 * 3600000LL)) checkLicense();
+        if (licensed && nowMs() - licenseAt > 6 * 3600000LL) checkLicense();
+        if (licensed) checkPaid(nowMs());
         if (changedFilms) { match(); dirty = true; }
         if (traktLinked && !watching->on() && now - synced > 15u * 60000) { synced = now; syncTrakt(); }
         if (watching->on()) {

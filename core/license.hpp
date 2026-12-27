@@ -10,5 +10,7 @@ struct License {
     Status state(long long nowMs) const;
     int daysLeft(long long nowMs) const;
 };
+/** Has something been paid? Only asks, for a licence that has a code: often, so that a payment is seen at once. */
+Request paidRequest(const License& l);
 Request licenseRequest(const License& l, const std::string& deviceId, const std::string& version);
 }

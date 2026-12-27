@@ -44,6 +44,7 @@ public:
     /** ticks: more than one answer; onChoice comes for every change, and with -1 at the end. */
     void choose(std::string id, std::string title, std::vector<std::string> names, int at, std::vector<bool> ticks = {}) { ticked = std::move(ticks); choiceFirst = 0; choiceId = std::move(id); choiceTitle = std::move(title); choices = std::move(names); choiceAt = std::max(0, at); }
     void setCard(Card c) { card = std::move(c); }
+    bool showsCard(const std::string& code) const { return card.on && !code.empty() && card.code == code; }
     void tick(int i, bool on) { if (i < (int)ticked.size()) ticked[i] = on; }
     bool isTicked(int i) const { return i < (int)ticked.size() && ticked[i]; }
     /** The licence has ended: nothing else works until the card goes away. */

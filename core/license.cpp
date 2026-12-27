@@ -25,6 +25,7 @@ License::Status License::state(long long now) const {
     return Expired;
 }
 int License::daysLeft(long long now) const { long long to = status == "active" ? paidUntil : trialEnds; return to ? (int)std::max(1LL, (to - now - offset + 86399999) / 86400000) : 0; }
+Request paidRequest(const License& l) { return { "GET", SITE + "/api/v1/status?code=" + urlEncode(l.code), "", {} }; }
 Request licenseRequest(const License& l, const std::string& id, const std::string& version) {
     if (!l.code.empty() && l.status == "active" && !l.paidUntil) return { "GET", SITE + "/api/v1/status?code=" + urlEncode(l.code), "", {} };
     return { "POST", SITE + "/api/v1/register", "{\"deviceId\":" + Json::quote(id) + ",\"platform\":\"ps5\",\"kind\":\"ps5\",\"model\":\"PlayStation 5\",\"appVersion\":" + Json::quote(version) + "}", { { "Content-Type", "application/json" } } };

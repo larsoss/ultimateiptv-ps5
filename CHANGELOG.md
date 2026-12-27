@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.4 (test build)
+
+- A payment is seen at once: within a few seconds while the activation code is on the screen, and within a minute in the menus. Before, it
+  took until the next start of the app, or up to six hours.
+
 ## 0.6.3 (test build)
 
 - Setting up with a phone: the page no longer shows the playlist that is already set, only that there is one. A link often has the password
