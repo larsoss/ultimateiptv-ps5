@@ -8,4 +8,4 @@
 .endm
 file app_elf "build/app.elf"
 file icon_png "starter/sce_sys/icon0.png"
-file param_json "starter/sce_sys/param.json"
+file param_json "starter/tile.json"
