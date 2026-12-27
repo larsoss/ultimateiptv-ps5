@@ -326,35 +326,119 @@ bigapp_set_argv0(pid_t pid, const char* argv0) {
 
 
 /**
+ * Read code of the app. It is execute-only, so it has to be made readable first.
+ **/
+static int
+read_code(pid_t pid, const char* name, intptr_t addr, uint8_t* code, size_t len) {
+  if(kernel_mprotect(pid, addr, PAGE_SIZE, PROT_READ | PROT_WRITE | PROT_EXEC)) {
+    perror("kernel_mprotect");
+    return -1;
+  }
+  if(pt_copyout(pid, addr, code, len)) {
+    perror("pt_copyout");
+    return -1;
+  }
+  printf("%s:", name);
+  for(size_t i=0; i<len; i++) {
+    printf(" %02x", code[i]);
+  }
+  printf("\n");
+  return 0;
+}
+
+
+/**
+ * Let the app run until it gets to the given address.
+ **/
+static int
+run_until(pid_t pid, intptr_t addr) {
+  uint8_t int3instr = 0xcc;
+  uint8_t orginstr;
+  struct reg regs;
+  int status = 0;
+  int signo = SIGCONT;
+  pid_t res;
+
+  if(kernel_mprotect(pid, addr, PAGE_SIZE, PROT_READ | PROT_WRITE | PROT_EXEC) ||
+     pt_copyout(pid, addr, &orginstr, sizeof(orginstr)) ||
+     pt_copyin(pid, &int3instr, addr, sizeof(int3instr))) {
+    perror("breakpoint");
+    return -1;
+  }
+
+  for(int stops=0; stops<100; stops++) {
+    if(pt_continue(pid, signo)) {
+      perror("pt_continue");
+      return -1;
+    }
+    res = 0;
+    for(int i=0; i<1500 && !(res=waitpid(pid, &status, WNOHANG)); i++) {
+      usleep(10000);
+    }
+    if(res != pid) {
+      printf("breakpoint not reached (%d)\n", res);
+      return -1;
+    }
+    if(!WIFSTOPPED(status)) {
+      printf("app ended, status %x\n", status);
+      return -1;
+    }
+    if(pt_getregs(pid, &regs)) {
+      perror("pt_getregs");
+      return -1;
+    }
+    if(regs.r_rip == addr + 1 || regs.r_rip == addr) {
+      regs.r_rip = addr;
+      if(pt_copyin(pid, &orginstr, addr, sizeof(orginstr)) || pt_setregs(pid, &regs)) {
+        perror("breakpoint");
+        return -1;
+      }
+      return 0;
+    }
+    signo = WSTOPSIG(status);
+    printf("stopped by signal %d at %lx\n", signo, (unsigned long)regs.r_rip);
+    if(signo == SIGTRAP || signo == SIGSTOP) {
+      signo = 0;
+    }
+  }
+  return -1;
+}
+
+
+/**
  *
  **/
 static pid_t
 bigapp_replace(pid_t pid, uint8_t* elf, const char* progname, int stdio,
 	       const char* cwd, char** envp) {
-  uint8_t int3instr = 0xcc;
-  intptr_t brkpoint;
-  uint8_t orginstr;
+  intptr_t libkernel;
+  intptr_t eboot;
+  uint8_t code[96];
+  int main_offset = 0;
 
-  // Let the kernel assign process parameters accessed via sceKernelGetProcParam()
-  if(pt_syscall(pid, 599)) {
-    puts("sys_dynlib_process_needed_and_relocate failed");
-    //return -1;
-  }
-
-  // Allow libc to allocate arbitrary amount of memory.
-  elfldr_set_heap_size(pid, -1);
-
-  if(!(brkpoint=kernel_dynlib_entry_addr(pid, 0))) {
+  // Changed for Ultimate IPTV, after elfldr: on firmware 14 libkernel has to make the syscall
+  // sys_dynlib_process_needed_and_relocate itself, and main() is at another offset.
+  if(!(libkernel=kernel_dynlib_entry_addr(pid, 1)) || !(eboot=kernel_dynlib_entry_addr(pid, 0))) {
     puts("kernel_dynlib_entry_addr failed");
     return -1;
   }
-  // Offset to the invocation of main(): 58, or 63 since 14.00 (as in elfldr). Changed for Ultimate IPTV: look at the
-  // code instead of guessing, a breakpoint in the wrong place would never be hit.
-  uint8_t code[96] = {0};
-  int main_offset = 0;
-  if(pt_copyout(pid, brkpoint, code, sizeof(code))) {
-    perror("pt_copyout");
-    pt_detach(pid, SIGKILL);
+  if(read_code(pid, "libkernel", libkernel, code, sizeof(code)) ) {
+    return -1;
+  }
+  if(code[10] == 0xe8) {
+    if(run_until(pid, libkernel + 15)) {      // just after the call
+      return -1;
+    }
+  } else if(pt_syscall(pid, 599)) {
+    puts("sys_dynlib_process_needed_and_relocate failed");
+  }
+
+  // Allow libc to allocate arbitrary amount of memory.
+  if(elfldr_set_heap_size(pid, -1)) {
+    puts("elfldr_set_heap_size failed");
+  }
+
+  if(read_code(pid, "eboot", eboot, code, sizeof(code))) {
     return -1;
   }
   if(kernel_get_fw_version() >= 0x14000000 && code[63] == 0xe8) {
@@ -363,44 +447,14 @@ bigapp_replace(pid_t pid, uint8_t* elf, const char* progname, int stdio,
     main_offset = 58;
   } else if(code[63] == 0xe8) {
     main_offset = 63;
-  }
-  printf("fw %x, main at +%d, code:", kernel_get_fw_version(), main_offset);
-  for(int i=0; i<sizeof(code); i++) printf(" %02x", code[i]);
-  printf("\n");
-  if(!main_offset) {
-    pt_detach(pid, SIGKILL);
+  } else {
+    puts("call of main() not found");
     return -1;
   }
-  brkpoint += main_offset;
-
-  if(kernel_mprotect(pid, brkpoint, PAGE_SIZE, PROT_READ | PROT_WRITE | PROT_EXEC)) {
-    puts("kernel_mprotect failed");
-    pt_detach(pid, SIGKILL);
+  if(run_until(pid, eboot + main_offset)) {
     return -1;
   }
-
-  if(pt_copyout(pid, brkpoint, &orginstr, sizeof(orginstr))) {
-    perror("pt_copyout");
-    return -1;
-  }
-  if(pt_copyin(pid, &int3instr, brkpoint, sizeof(int3instr))) {
-    perror("pt_copyin");
-    return -1;
-  }
-
-  // Continue execution until we hit the breakpoint, then remove it.
-  if(pt_continue(pid, SIGCONT)) {
-    perror("pt_continue");
-    return -1;
-  }
-  if(waitpid(pid, 0, 0) == -1) {
-    perror("waitpid");
-    return -1;
-  }
-  if(pt_copyin(pid, &orginstr, brkpoint, sizeof(orginstr))) {
-    perror("pt_copyin");
-    return -1;
-  }
+  puts("at main()");
 
   bigapp_set_argv0(pid, progname);
   elfldr_raise_privileges(pid);
@@ -447,11 +501,9 @@ hbldr_launch(const char*cwd, const char* path, int stdio, char** argv,
 
   if((app_id=sceSystemServiceGetAppIdOfRunningBigApp()) > 0) {
     if(sceSystemServiceKillApp(app_id, -1, 0, 0)) {
-      perror("sceSystemServiceKillApp");
-      return -1;
+      perror("sceSystemServiceKillApp");      // it may be closing already
     }
-
-    while(!sceKernelGetAppState(app_id, 0, 0)) {
+    for(int i=0; i<15 && !sceKernelGetAppState(app_id, 0, 0); i++) {
       printf("Waiting for App with id 0x%x to terminate\n", app_id);
       sleep(1);
     }

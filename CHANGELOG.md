@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2 (test build)
+
+- Fixed: "starten lukt niet" on firmware 14.42. The starter read the console's code before it was readable.
+
 ## 0.1.1 (test build)
 
 - Works with firmware 14.42: built with the newest SDK. Before, the program stopped at once.
