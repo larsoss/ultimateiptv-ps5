@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.0 (test build)
+
+- The picture of a movie or series behind the title, with the length, genre and rating. Its page has the description, the IMDb rating
+  and the main cast with photos.
+- A pointer: move it with the left stick, press the cross button or the touchpad to choose. The right stick works as the arrows. The
+  bar while watching can be clicked too.
+- Settings look and work as in the app for LG TVs: display (start screen, clock, time difference), subtitles, Trakt, about.
+- Choose which countries and groups you see, separately for live TV and for movies and series.
+- Playlist setup with a QR code, also on the main menu when there is no playlist yet.
+- Licence: the app shows its activation code and QR code. It is a free test version for now.
+- About: for which other devices there is an app.
+- Fixed: a rare crash while watching or closing.
+
 ## 0.3.0 (test build)
 
 - Settings: from the main menu, or with the OPTIONS button. Playlist, language, subtitles, sound, Trakt.

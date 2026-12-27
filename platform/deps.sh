@@ -21,7 +21,7 @@ cd "$WORK/av"
   --enable-filter=bwdif,format,buffer,buffersink --enable-bsf=h264_mp4toannexb,hevc_mp4toannexb,aac_adtstoasc,extract_extradata,vp9_superframe_split,av1_frame_split \
   --disable-protocols --enable-protocol=file,http,https,tcp,tls,udp,rtp,crypto,hls,httpproxy,data \
   --disable-decoders --enable-decoder=h264,hevc,mpeg1video,mpeg2video,mpeg4,msmpeg4v1,msmpeg4v2,msmpeg4v3,vp8,vp9,av1,vc1,wmv1,wmv2,wmv3,flv,h263,mjpeg,theora,rawvideo \
-  --enable-decoder=aac,aac_latm,ac3,eac3,mp1,mp2,mp3,mp3float,mp2float,dca,truehd,mlp,flac,alac,opus,vorbis,wmav1,wmav2,wmapro,pcm_s16le,pcm_s16be,pcm_s24le,pcm_f32le,pcm_bluray,pcm_dvd,pcm_u8,pcm_alaw,pcm_mulaw \
+  --enable-decoder=aac,aac_latm,ac3,eac3,mp1,mp2,mp3,mp3float,mp2float,dca,truehd,mlp,flac,alac,opus,vorbis,wmav1,wmav2,wmapro,pcm_s16le,pcm_s16be,pcm_s24le,pcm_f32le,pcm_bluray,pcm_dvd,pcm_u8,pcm_alaw,pcm_mulaw,webp,png \
   --enable-decoder=subrip,srt,ass,ssa,webvtt,movtext,text,dvbsub,dvdsub,pgssub,ccaption \
   --disable-demuxers --enable-demuxer=mpegts,mpegps,mpegvideo,hls,matroska,mov,avi,flv,live_flv,asf,ogg,aac,ac3,eac3,mp3,h264,hevc,rtsp,rtp,wav,flac,srt,webvtt,ass,m4v
 make -j2

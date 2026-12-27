@@ -14,8 +14,10 @@
 #include "third_party/stb_image.h"
 
 namespace ui4 {
+std::shared_ptr<Image> (*Image::other)(const std::string&) = nullptr;
 std::shared_ptr<Image> Image::decode(const std::string& b) {
     int w, h, n;
+    if (other && b.size() > 12 && b.compare(0, 4, "RIFF") == 0) return other(b);
     if (b.empty() || !stbi_info_from_memory((const stbi_uc*)b.data(), (int)b.size(), &w, &h, &n) || w > 8192 || h > 8192) return nullptr;
     stbi_uc* d = stbi_load_from_memory((const stbi_uc*)b.data(), (int)b.size(), &w, &h, &n, 4);
     if (!d) return nullptr;
@@ -125,6 +127,17 @@ void Canvas::image(const Image& im, Rect r, float rad, bool cover) {
         else for (int j = 0; j < step; j++) for (int i = 0; i < step; i++, n++) add((int)u + i - step / 2, (int)v + j - step / 2, 1);
         if (A <= 0) return Color{ 0, 0, 0, 0 };
         return Color{ R / A / 255, G / A / 255, B / A / 255, A / n * edge(sdBox(x, y, r, rad)) };
+    });
+}
+void Canvas::backdrop(const Image& im, Rect r, float op, bool page) {
+    if (!im.w || !im.h) return;
+    float s = std::max(r.w / im.w, r.h / im.h), ox = r.x + (r.w - im.w * s) / 2, oy = r.y + (r.h - im.h * s) * (im.h > im.w ? .18f : .5f);
+    shade(r, [&](float x, float y) {
+        float a = page ? std::clamp((x - r.x) / (r.w * .6f), 0.f, 1.f) : std::clamp((1 - std::hypot((r.x + r.w - x) / r.w, (y - r.y) / r.h)) * 2, 0.f, 1.f); a *= op; if (a <= 0) return Color{ 0, 0, 0, 0 };
+        float u = (x - ox) / s - .5f, v = (y - oy) / s - .5f; int iu = (int)std::floor(u), iv = (int)std::floor(v); float fu = u - (float)iu, fv = v - (float)iv, c[3] = {};
+        auto add = [&](int i, int j, float f) { uint32_t p = im.px[(size_t)std::clamp(j, 0, im.h - 1) * im.w + std::clamp(i, 0, im.w - 1)]; c[0] += (p >> 16 & 255) * f; c[1] += (p >> 8 & 255) * f; c[2] += (p & 255) * f; };
+        add(iu, iv, (1 - fu) * (1 - fv)); add(iu + 1, iv, fu * (1 - fv)); add(iu, iv + 1, (1 - fu) * fv); add(iu + 1, iv + 1, fu * fv);
+        return Color{ c[0] / 255, c[1] / 255, c[2] / 255, a };
     });
 }
 float Canvas::measure(std::string_view s, int size, Fonts::Weight wt) { float x = 0; for (size_t i = 0; i < s.size();) x += fonts.glyph(nextCodepoint(s, i), wt, size).advance; return x; }

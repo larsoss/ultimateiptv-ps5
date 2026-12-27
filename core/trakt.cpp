@@ -116,6 +116,23 @@ bool Trakt::scrobble(Action a, const Title& t, double percent) {
     b += t.season < 0 ? "\"movie\":" + what + "}" : "\"show\":" + what + ",\"episode\":{\"season\":" + std::to_string(t.season) + ",\"number\":" + std::to_string(t.episode) + "}}";
     auto r = call("POST", API + "/scrobble/" + (a == Start ? "start" : a == Pause ? "pause" : "stop"), b, true); return r.ok() || r.status == 409;
 }
+bool Trakt::details(const Title& t, const std::string& lang, TitleInfo& d, bool pictures) {
+    long long n = find(t); if (!n) return false;
+    std::string at = API + (t.season < 0 ? "/movies/" : "/shows/") + std::to_string(n); Json j; auto https = [](const std::string& u) { return u.empty() || u.rfind("http", 0) == 0 ? u : "https://" + u; };
+    auto r = call("GET", at + "?extended=full,images", "", false); if (!r.ok() || !Json::parse(r.body, j)) return false;
+    if (d.backdrop.empty() && !j["images"]["fanart"].items.empty()) d.backdrop = https(j["images"]["fanart"].items[0].text);
+    if (d.plot.empty()) d.plot = j.str("overview");
+    if (!d.minutes) d.minutes = (int)j.num("runtime");
+    if (d.genre.empty()) for (auto& g : j["genres"].items) { if (std::count(d.genre.begin(), d.genre.end(), ',') >= 2) break; std::string x = g.text; if (!x.empty()) x[0] = (char)std::toupper((unsigned char)x[0]); d.genre += (d.genre.empty() ? "" : ", ") + x; }
+    if (pictures) return true;
+    if (lang != "en") if (auto q = call("GET", at + "/translations/" + lang, "", false); q.ok() && Json::parse(q.body, j)) for (auto& x : j.items) if (!x.str("overview").empty()) { d.plot = x.str("overview"); break; }
+    if (auto q = call("GET", at + "/ratings?extended=all", "", false); q.ok() && Json::parse(q.body, j)) {
+        double im = std::atof(j["imdb"].str("rating").c_str()), tr = j["trakt"].num("votes") >= 20 ? std::atof(j["trakt"].str("rating").c_str()) : 0, v = im > 0 ? im : tr;
+        if (v > 0) { char b[16]; std::snprintf(b, sizeof b, "%.1f", v); d.rating = b; d.ratingFrom = im > 0 ? "IMDb" : "Trakt"; } }
+    if (auto q = call("GET", at + "/people?extended=images", "", false); q.ok() && Json::parse(q.body, j) && !j["cast"].items.empty()) {
+        d.cast.clear(); for (auto& x : j["cast"].items) { if (d.cast.size() >= 8) break; auto& p = x["person"]; auto& h = p["images"]["headshot"].items; std::string u = h.empty() ? "" : https(h[0].text); if (size_t m = u.find("/medium/"); m != std::string::npos) u.replace(m, 8, "/thumb/"); d.cast.push_back({ p.str("name"), x["characters"].items.empty() ? x.str("character") : x["characters"].items[0].text, u }); } }
+    d.full = true; return true;
+}
 bool Trakt::watched(Watched& w, int limit) {
     if (!fresh()) return false;
     Json m, s, p; auto a = call("GET", API + "/sync/watched/movies", "", true), b = call("GET", API + "/sync/watched/shows", "", true), c = call("GET", API + "/sync/playback?extended=full&limit=40", "", true);

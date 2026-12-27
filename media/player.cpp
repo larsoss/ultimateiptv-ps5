@@ -115,7 +115,7 @@ struct Player::Session {
     void recycleAll() { for (auto& p : pics) pool.push_back(p); pics.clear(); }
     std::shared_ptr<Picture> blank() {
         { std::lock_guard l(m); for (size_t i = 0; i < pool.size(); i++) if (pool[i].use_count() == 1) { auto p = pool[i]; pool.erase(pool.begin() + i); return p; } }
-        auto p = std::make_shared<Picture>(); p->px.resize((size_t)W * H); return p;
+        auto p = std::make_shared<Picture>(); p->px.resize((size_t)W * H + 256); return p;
     }
 
     void hear(int16_t* out, int frames) {
@@ -159,10 +159,10 @@ struct Player::Session {
             AVRational sar = v->sample_aspect_ratio.num > 0 ? v->sample_aspect_ratio : c->sample_aspect_ratio.num > 0 ? c->sample_aspect_ratio : AVRational{ 1, 1 };
             int cs = v->colorspace == AVCOL_SPC_UNSPECIFIED ? (v->height > 576 ? AVCOL_SPC_BT709 : AVCOL_SPC_SMPTE170M) : v->colorspace, range = v->color_range == AVCOL_RANGE_JPEG || v->format == AV_PIX_FMT_YUVJ420P;
             if (!sws || sw != v->width || sh != v->height || sf != v->format || scs != cs || srange != range) {
-                double ratio = (double)v->width * sar.num / sar.den / v->height; bw = W; bh = (int)std::lround(W / ratio) & ~1; if (bh > H) { bh = H; bw = (int)std::lround(H * ratio) & ~3; }
+                double ratio = (double)v->width * sar.num / sar.den / v->height; bw = W; bh = (int)std::lround(W / ratio) & ~1; if (bh > H) { bh = H; bw = (int)std::lround(H * ratio) & ~31; }
                 if (std::abs(bh - H) < 12) bh = H;
                 if (std::abs(bw - W) < 12) bw = W;
-                bx = (W - bw) / 2 & ~3; by = (H - bh) / 2;
+                bx = (W - bw) / 2 & ~15; by = (H - bh) / 2;
                 sws_freeContext(sws); sws = sws_alloc_context();
                 av_opt_set_int(sws, "srcw", v->width, 0); av_opt_set_int(sws, "srch", v->height, 0); av_opt_set_int(sws, "src_format", v->format, 0);
                 av_opt_set_int(sws, "dstw", bw, 0); av_opt_set_int(sws, "dsth", bh, 0); av_opt_set_int(sws, "dst_format", blueFirst ? AV_PIX_FMT_BGRA : AV_PIX_FMT_RGBA, 0);
@@ -421,6 +421,16 @@ std::string Player::subtitleText() const { if (!now) return ""; std::lock_guard 
 std::vector<std::shared_ptr<SubtitleImage>> Player::subtitleImages() const { if (!now) return {}; std::lock_guard l(now->m); double c = now->clock(); std::vector<std::shared_ptr<SubtitleImage>> o; for (auto& q : now->cues) if (q.from <= c && c < q.to && !q.images.empty()) o = q.images; return o; }
 std::string Player::about() const { if (!now) return ""; std::lock_guard l(now->m); return now->what; }
 
+std::shared_ptr<Image> mediaPicture(const std::string& b) {
+    const AVCodec* k = avcodec_find_decoder(AV_CODEC_ID_WEBP); if (!k) return nullptr;
+    Decoder d; d.c = avcodec_alloc_context3(k); d.c->thread_count = 1; Packet p(av_packet_alloc()); Frame f(av_frame_alloc()); std::shared_ptr<Image> im;
+    if (avcodec_open2(d.c, k, nullptr) < 0 || av_new_packet(p.get(), (int)b.size()) < 0) return nullptr;
+    std::memcpy(p->data, b.data(), b.size()); if (avcodec_send_packet(d.c, p.get()) < 0 || avcodec_receive_frame(d.c, f.get()) < 0 || f->width > 8192 || f->height > 8192) return nullptr;
+    if (SwsContext* s = sws_getContext(f->width, f->height, (AVPixelFormat)f->format, f->width, f->height, AV_PIX_FMT_BGRA, SWS_BILINEAR, nullptr, nullptr, nullptr)) { im = std::make_shared<Image>(); im->w = f->width; im->h = f->height; im->px.resize((size_t)im->w * im->h); int row = (im->w + 63) & ~31;       // the converter writes in blocks: past the end of a line
+        std::vector<uint32_t> t((size_t)row * (im->h + 1)); uint8_t* o[4] = { (uint8_t*)t.data() }; int ls[4] = { row * 4 }; sws_scale(s, f->data, f->linesize, 0, f->height, o, ls); sws_freeContext(s);
+        for (int y = 0; y < im->h; y++) std::copy_n(t.data() + (size_t)y * row, im->w, im->px.data() + (size_t)y * im->w); }
+    return im;
+}
 HttpAnswer mediaGet(const std::string& url, size_t maxBytes, int timeout, const std::atomic<bool>* stop) { return mediaRequest({ "GET", url, "", {} }, maxBytes, timeout, stop); }
 HttpAnswer mediaRequest(const Request& q, size_t maxBytes, int timeout, const std::atomic<bool>* stop) {
     HttpAnswer a; AVIOContext* io = nullptr; AVDictionary* o = nullptr; std::string us = std::to_string((long long)timeout * 1000000), head, agent = AGENT;

@@ -5,6 +5,7 @@
 #include <cmath>
 #include <ctime>
 #include <map>
+#include <unordered_map>
 
 namespace ui4 {
 namespace {
@@ -12,11 +13,11 @@ const Color ACCENT = rgb(0xFF9A4D), DARK = rgb(0x1A0F08), WHITE = rgb(0xF6F1EC),
 constexpr float RAIL = 152, LEFT = 200;
 constexpr int COLS = 6, ROWS = 3, TILES = 7, PICK_COLS = 3, PICK_ROWS = 11, EPISODES = 5;
 const std::map<std::string, std::map<std::string, std::string>> TEXTS = {
-    { "en", { { "settings", "Settings" }, { "movies", "Movies" }, { "series", "Series" }, { "live", "Live TV" }, { "cats", "Categories" }, { "continue", "Continue watching" }, { "watch", "Watch" }, { "resume", "Continue" }, { "restart", "From the start" }, { "season", "Season" }, { "empty", "There is nothing here in your playlist" }, { "other", "Other" }, { "setup", "Set up your playlist: on your phone or PC, open" } } },
-    { "nl", { { "settings", "Instellingen" }, { "movies", "Films" }, { "series", "Series" }, { "live", "Live TV" }, { "cats", "Categorieën" }, { "continue", "Verder kijken" }, { "watch", "Kijken" }, { "resume", "Verder" }, { "restart", "Vanaf het begin" }, { "season", "Seizoen" }, { "empty", "Hier staat niets in je lijst" }, { "other", "Overig" }, { "setup", "Je lijst instellen: open op je telefoon of pc" } } },
-    { "de", { { "settings", "Einstellungen" }, { "movies", "Filme" }, { "series", "Serien" }, { "live", "Live-TV" }, { "cats", "Kategorien" }, { "continue", "Weiterschauen" }, { "watch", "Ansehen" }, { "resume", "Weiter" }, { "restart", "Von Anfang an" }, { "season", "Staffel" }, { "empty", "Hier ist nichts in deiner Liste" }, { "other", "Sonstige" }, { "setup", "Liste einrichten: am Handy oder PC öffnen" } } },
-    { "fr", { { "settings", "Réglages" }, { "movies", "Films" }, { "series", "Séries" }, { "live", "TV en direct" }, { "cats", "Catégories" }, { "continue", "Continuer" }, { "watch", "Regarder" }, { "resume", "Reprendre" }, { "restart", "Depuis le début" }, { "season", "Saison" }, { "empty", "Rien ici dans ta liste" }, { "other", "Autres" }, { "setup", "Pour régler ta liste, ouvre sur ton téléphone ou PC" } } },
-    { "es", { { "settings", "Ajustes" }, { "movies", "Películas" }, { "series", "Series" }, { "live", "TV en directo" }, { "cats", "Categorías" }, { "continue", "Seguir viendo" }, { "watch", "Ver" }, { "resume", "Continuar" }, { "restart", "Desde el principio" }, { "season", "Temporada" }, { "empty", "No hay nada aquí en tu lista" }, { "other", "Otros" }, { "setup", "Para configurar tu lista, abre en tu móvil o PC" } } } };
+    { "en", { { "cast", "Cast" }, { "settings", "Settings" }, { "movies", "Movies" }, { "series", "Series" }, { "live", "Live TV" }, { "cats", "Categories" }, { "continue", "Continue watching" }, { "watch", "Watch" }, { "resume", "Continue" }, { "restart", "From the start" }, { "season", "Season" }, { "empty", "There is nothing here in your playlist" }, { "other", "Other" }, { "setup", "Set up your playlist: on your phone or PC, open" } } },
+    { "nl", { { "cast", "Hoofdrollen" }, { "settings", "Instellingen" }, { "movies", "Films" }, { "series", "Series" }, { "live", "Live TV" }, { "cats", "Categorieën" }, { "continue", "Verder kijken" }, { "watch", "Kijken" }, { "resume", "Verder" }, { "restart", "Vanaf het begin" }, { "season", "Seizoen" }, { "empty", "Hier staat niets in je lijst" }, { "other", "Overig" }, { "setup", "Je lijst instellen: open op je telefoon of pc" } } },
+    { "de", { { "cast", "Besetzung" }, { "settings", "Einstellungen" }, { "movies", "Filme" }, { "series", "Serien" }, { "live", "Live-TV" }, { "cats", "Kategorien" }, { "continue", "Weiterschauen" }, { "watch", "Ansehen" }, { "resume", "Weiter" }, { "restart", "Von Anfang an" }, { "season", "Staffel" }, { "empty", "Hier ist nichts in deiner Liste" }, { "other", "Sonstige" }, { "setup", "Liste einrichten: am Handy oder PC öffnen" } } },
+    { "fr", { { "cast", "Distribution" }, { "settings", "Réglages" }, { "movies", "Films" }, { "series", "Séries" }, { "live", "TV en direct" }, { "cats", "Catégories" }, { "continue", "Continuer" }, { "watch", "Regarder" }, { "resume", "Reprendre" }, { "restart", "Depuis le début" }, { "season", "Saison" }, { "empty", "Rien ici dans ta liste" }, { "other", "Autres" }, { "setup", "Pour régler ta liste, ouvre sur ton téléphone ou PC" } } },
+    { "es", { { "cast", "Reparto" }, { "settings", "Ajustes" }, { "movies", "Películas" }, { "series", "Series" }, { "live", "TV en directo" }, { "cats", "Categorías" }, { "continue", "Seguir viendo" }, { "watch", "Ver" }, { "resume", "Continuar" }, { "restart", "Desde el principio" }, { "season", "Temporada" }, { "empty", "No hay nada aquí en tu lista" }, { "other", "Otros" }, { "setup", "Para configurar tu lista, abre en tu móvil o PC" } } } };
 void icon(Canvas& c, int which, float x, float y, float s, Color k) {      // 0 movies, 1 series, 2 live; drawn on a 96 grid
     auto L = [&](float a, float b, float d, float e, Color q) { c.line(x + a * s, y + b * s, x + d * s, y + e * s, 6 * s, q); };
     auto B = [&](float a, float b, float w, float h, Color q) { c.border({ x + (a - 3) * s, y + (b - 3) * s, (w + 6) * s, (h + 6) * s }, 10 * s, 6 * s, q); };
@@ -28,14 +29,42 @@ void icon(Canvas& c, int which, float x, float y, float s, Color k) {      // 0 
 static void gear(Canvas& c, float x, float y, Color k) { for (int i = 0; i < 8; i++) { float a = (float)i * .7853982f; c.line(x + std::cos(a) * 11, y + std::sin(a) * 11, x + std::cos(a) * 15, y + std::sin(a) * 15, 5, k); } c.border({ x - 12, y - 12, 24, 24 }, 12, 5, k); }
 std::string App::t(const char* k) const { auto l = TEXTS.find(lang); return (l == TEXTS.end() ? TEXTS.at("en") : l->second).at(k); }
 void App::setLanguage(const std::string& c) { lang = c; }
-void App::setLibrary(Library l) {
-    lib = std::move(l);
-    groups = lib.liveGroups();
-    inGroup.assign(groups.size(), {});
-    std::map<std::string, int> at;
-    for (int i = 0; i < (int)groups.size(); i++) at[groups[i]] = i;
-    for (int i = 0; i < (int)lib.live.size(); i++) inGroup[at[lib.live[i].group]].push_back(i);
-    pickGroup(0);
+void App::setLibrary(Library l) { lib = std::move(l); index(); pickGroup(0); }
+void App::index() {
+    groups.clear(); for (auto& g : lib.liveGroups()) if (liveFilter.keep(g)) groups.push_back(g);
+    inGroup.assign(groups.size(), {}); std::unordered_map<std::string, int> at; for (int i = 0; i < (int)groups.size(); i++) at[groups[i]] = i;
+    for (int i = 0; i < (int)lib.live.size(); i++) if (auto g = at.find(lib.live[i].group); g != at.end()) inGroup[g->second].push_back(i);
+}
+void App::setFilter(GroupFilter live, GroupFilter films) { bool a = !(live == liveFilter), b = !(films == filmFilter); liveFilter = std::move(live); filmFilter = std::move(films); if (a) { index(); pickGroup(0); pick = 0; } if (b) refresh(); }
+bool App::openChannel(const std::string& url, Play& out) { for (int g = 0; g < (int)groups.size(); g++) for (int i = 0; i < (int)inGroup[g].size(); i++) if (lib.live[inGroup[g][i]].url == url) { open(Live); group = g; chan = i; chanRow = std::max(0, i / COLS - 1); out = livePlay(); return true; } return false; }
+const App::Hit* App::at(float x, float y) const { for (auto i = hits.rbegin(); i != hits.rend(); ++i) if (x >= i->r.x && x < i->r.x + i->r.w && y >= i->r.y && y < i->r.y + i->r.h) return &*i; return nullptr; }
+bool App::point(float x, float y) {
+    auto* h = at(x, y); if (!h) return false; int a = h->a, b = h->b; auto set = [](int& v, int n) { bool c = v != n; v = n; return c; };
+    switch (h->kind) {
+        case HMenu: return set(menuAt, a);
+        case HChan: { bool c = onGroups; onGroups = false; return set(chan, a) || c; }
+        case HPick: return set(pick, a);
+        case HTile: return a == row && set(rows[row].focus, b);
+        case HButton: { bool c = onEpisodes; onEpisodes = false; return set(button, a) || c; }
+        case HEpisode: if (a >= epFirst + EPISODES) return false; { bool c = !onEpisodes; onEpisodes = true; return set(episode, a) || c; }
+        case HLine: { bool c = !onLines; onLines = true; return set(line, a) || c; }
+        case HChoice: return set(choiceAt, a);
+        default: return false;
+    }
+}
+void App::click(float x, float y) {
+    auto* p = at(x, y); if (!p) return; Hit h = *p; point(x, y);
+    switch (h.kind) {
+        case HMenu: case HChan: case HPick: case HButton: case HEpisode: case HLine: case HChoice: key(Key::Ok); break;
+        case HTile: row = h.a; rows[row].focus = h.b; key(Key::Ok); break;
+        case HRail: if (h.a > 2) scr = Menu; else open(h.a == 0 ? Movies : h.a == 1 ? Shows : Live); break;
+        case HCats: picking = !picking; pick = group; break;
+        case HGroup: pickGroup(h.a); onGroups = false; break;
+        case HSection: section = h.a; line = 0; onLines = false; break;
+        case HLess: case HMore: line = h.a; onLines = true; if (onSetting) onSetting(sections[section].rows[line].id, h.kind == HLess ? -1 : 1); break;
+        case HBack: key(Key::Back); break;
+        default: break;
+    }
 }
 void App::setFilms(std::vector<Movie> m, std::vector<Series> s) { lib.movies = std::move(m); lib.series = std::move(s); refresh(); }
 void App::pickGroup(int g) { group = g; chan = chanRow = 0; }
@@ -54,11 +83,12 @@ void App::buildRows(bool shows) {
     else for (int i = 0; i < (int)lib.movies.size(); i++) if (history.resumeAt(lib.movies[i].id) > 0) { Tile x; x.movie = i; x.progress = (float)history.progress(lib.movies[i].id); going.push_back({ i, x }); }
     std::stable_sort(going.begin(), going.end(), [](auto& a, auto& b) { return a.first > b.first; });
     for (auto& g : going) cw.tiles.push_back(g.second);
+    std::unordered_map<std::string, bool> keep; auto kept = [&](const std::string& g) { auto e = keep.emplace(g, false); if (e.second) e.first->second = filmFilter.keep(g); return e.first->second; };
     if (!cw.tiles.empty()) rows.push_back(cw);
     std::map<std::string, size_t> at;
     auto add = [&](const std::string& g, Tile x) { auto e = at.emplace(g, rows.size()); if (e.second) { rows.emplace_back(); rows.back().title = g.empty() ? t("other") : g; } rows[e.first->second].tiles.push_back(x); };
-    if (shows) for (int i = 0; i < (int)lib.series.size(); i++) { Tile x; x.series = i; add(lib.series[i].group, x); }
-    else for (int i = 0; i < (int)lib.movies.size(); i++) { Tile x; x.movie = i; add(lib.movies[i].group, x); }
+    if (shows) { for (int i = 0; i < (int)lib.series.size(); i++) if (kept(lib.series[i].group)) { Tile x; x.series = i; add(lib.series[i].group, x); } }
+    else for (int i = 0; i < (int)lib.movies.size(); i++) if (kept(lib.movies[i].group)) { Tile x; x.movie = i; add(lib.movies[i].group, x); }
 }
 const std::string& App::tileTitle(const Tile& x) const { static const std::string none; return x.movie >= 0 ? lib.movies[x.movie].title : x.series >= 0 ? lib.series[x.series].title : none; }
 std::string App::focusedTitle() const {
@@ -97,23 +127,27 @@ void App::keyOptions(Key k) {
     if (card.on) { if (k == Key::Back || k == Key::Ok) { card.on = false; if (onCardClosed) onCardClosed(); } return; }
     if (!choices.empty()) {
         choiceAt = std::clamp(choiceAt + (k == Key::PageDown ? 8 : k == Key::PageUp ? -8 : dy), 0, (int)choices.size() - 1);
-        if (k == Key::Back) choices.clear(); else if (k == Key::Ok) { choices.clear(); if (onChoice) onChoice(choiceId, choiceAt); }
+        if (k == Key::Back) { bool many = !ticked.empty(); choices.clear(); if (many && onChoice) onChoice(choiceId, -1); }
+        else if (k == Key::Ok && !ticked.empty()) { ticked[choiceAt] = !ticked[choiceAt]; if (onChoice) onChoice(choiceId, choiceAt); }
+        else if (k == Key::Ok) { choices.clear(); if (onChoice) onChoice(choiceId, choiceAt); }
         return;
     }
     if (sections.empty()) { if (k == Key::Back) scr = beforeOptions; return; }
-    auto& rows = sections[section].rows; line = std::clamp(line, 0, std::max(0, (int)rows.size() - 1));
+    auto& rows = sections[section].rows; auto info = [&](int i) { return i < 0 || i >= (int)rows.size() || rows[i].kind == Setting::Info; }; line = std::clamp(line, 0, std::max(0, (int)rows.size() - 1));
     if (!onLines) {
         if (k == Key::Back) { scr = beforeOptions; refresh(); }
         else if (dy) { section = std::clamp(section + dy, 0, (int)sections.size() - 1); line = 0; }
-        else if ((dx > 0 || k == Key::Ok) && !rows.empty()) onLines = true;
+        else if (dx > 0 || k == Key::Ok) { for (int i = 0; i < (int)rows.size() && !onLines; i++) if (!info(i)) { onLines = true; line = i; } }
         return;
     }
     if (k == Key::Back) onLines = false;
-    else if (dy) line = std::clamp(line + dy, 0, (int)rows.size() - 1);
+    else if (dy) { if (!info(line + dy)) line += dy; }
+    else if (dx && !info(line) && rows[line].kind == Setting::Cycle) { if (onSetting) onSetting(rows[line].id, dx); }
     else if (dx < 0) onLines = false;
     else if (k == Key::Ok && onSetting) onSetting(rows[line].id, 0);
 }
 void App::key(Key k) {
+    if (wall.on) { if (k == Key::Back) quit = true; else if (k == Key::Ok && onWallCheck) onWallCheck(); return; }
     if (scr == Options) { keyOptions(k); return; }
     if (k == Key::Settings) { picking = false; openOptions(); return; }
     int dx = k == Key::Right ? 1 : k == Key::Left ? -1 : 0, dy = k == Key::Down ? 1 : k == Key::Up ? -1 : 0;
@@ -180,19 +214,32 @@ void App::key(Key k) {
     }
 }
 
-void App::background(Canvas& c) { c.clear(rgb(0x0F0C0B)); c.glow(1560, 40, 900, rgb(0xE8772E, .42f)); c.glow(150, 1080, 620, rgb(0xE8772E, .10f)); }
+void App::background(Canvas& c, const Tile* x, bool page) {
+    std::shared_ptr<Image> im; std::string key = "-"; bool wide = false;
+    if (x) {
+        auto* d = svc.details ? svc.details(x->series >= 0, x->series >= 0 ? x->series : x->movie, page) : nullptr; const std::string& poster = x->movie >= 0 ? lib.movies[x->movie].poster : lib.series[x->series].poster;
+        if (d && !d->backdrop.empty() && svc.wide) { im = svc.wide(d->backdrop); if (im) { key = d->backdrop; wide = im->w > im->h * 1.2f; } }
+        if (!im && !poster.empty() && svc.image) { im = svc.image(poster); if (im) key = poster; }
+        if (im) key += page ? "|p" : "|h";
+    }
+    if (key == behindKey) { c.put(behind); return; }
+    c.clear(rgb(0x0F0C0B)); c.glow(1560, 40, 900, rgb(0xE8772E, im ? .20f : .42f)); c.glow(150, 1080, 620, rgb(0xE8772E, .10f));
+    if (im && page) c.backdrop(*im, { 620, 0, 1300, 1080 }, x->series >= 0 ? .45f : .35f, true); else if (im) c.backdrop(*im, wide ? Rect{ 740, 0, 1180, 664 } : Rect{ 1240, 0, 680, 660 }, .72f, false);
+    behindKey = key; c.keep(behind);
+}
 void App::clock(Canvas& c, float right) {
-    std::time_t n = (std::time_t)(svc.now ? svc.now() : 0); std::tm tm{}; gmtime_r(&n, &tm);
+    if (!clockOn) return;
+    std::time_t n = (std::time_t)((svc.now ? svc.now() : 0) + clockHours * 3600); std::tm tm{}; gmtime_r(&n, &tm);
     char b[8]; std::snprintf(b, sizeof b, "%02d:%02d", tm.tm_hour, tm.tm_min);
     c.text(right - c.measure(b, 40, Fonts::SemiBold), 68, b, 40, Fonts::SemiBold, WHITE);
 }
 void App::drawRail(Canvas& c) {
     c.box({ 0, 0, RAIL, 1080 }, 0, rgb(0x0B0908, .75f)); c.box({ RAIL - 1, 0, 1, 1080 }, 0, rgb(0xFFFFFF, .08f));
-    c.box({ 40, 40, 72, 72 }, 20, rgb(0x6B3A1C), rgb(0x1A1210)); c.triangle(67, 62, 67, 90, 90, 76, WHITE);
+    hit({ 40, 40, 72, 72 }, HRail, 3); c.box({ 40, 40, 72, 72 }, 20, rgb(0x6B3A1C), rgb(0x1A1210)); c.triangle(67, 62, 67, 90, 90, 76, WHITE);
     int on = scr == Live ? 2 : (scr == Shows || (scr == Details && back == Shows)) ? 1 : 0;
     const char* names[3] = { "movies", "series", "live" };
     for (int i = 0; i < 3; i++) {
-        float y = 150 + i * 108.f; bool a = i == on;
+        float y = 150 + i * 108.f; bool a = i == on; hit({ 20, y, 112, 94 }, HRail, i);
         if (a) { c.box({ 20, y, 112, 94 }, 18, rgb(0xFF9A4D, .30f)); c.border({ 20, y, 112, 94 }, 18, 2, rgb(0xFFB27A, .6f)); }
         icon(c, i, 57, y + 14, .4f, a ? WHITE : SOFT);
         std::string n = t(names[i]); int size = c.measure(n, 18, Fonts::SemiBold) > 104 ? 15 : 18;
@@ -203,10 +250,10 @@ void App::drawMenu(Canvas& c) {
     c.box({ 120, 44, 84, 84 }, 24, rgb(0x7A4320), rgb(0x1A1210)); c.triangle(151, 69, 151, 103, 180, 86, WHITE);
     float x = 230 + c.text(230, 104, "Ultimate ", 48, Fonts::ExtraBold, WHITE); c.text(x, 104, "IPTV", 48, Fonts::ExtraBold, ACCENT);
     clock(c, 1800);
-    { std::string n = t("settings"); float w = c.measure(n, 28, Fonts::SemiBold) + 112; Rect b{ 1660 - w, 30, w, 64 }; bool f = menuAt == 3; if (f) c.shadow(b, 32, 26, rgb(0xE8772E, .5f)); c.box(b, 32, f ? ACCENT : rgb(0xFFFFFF, .09f)); c.border(b, 32, 2, rgb(0xFFFFFF, f ? 0.f : .16f)); gear(c, b.x + 46, b.y + 32, f ? DARK : WHITE); c.text(b.x + 78, b.y + 42, n, 28, Fonts::SemiBold, f ? DARK : WHITE); }
+    { std::string n = t("settings"); float w = c.measure(n, 28, Fonts::SemiBold) + 112; Rect b{ 1660 - w, 30, w, 64 }; bool f = menuAt == 3; hit(b, HMenu, 3); if (f) c.shadow(b, 32, 26, rgb(0xE8772E, .5f)); c.box(b, 32, f ? ACCENT : rgb(0xFFFFFF, .09f)); c.border(b, 32, 2, rgb(0xFFFFFF, f ? 0.f : .16f)); gear(c, b.x + 46, b.y + 32, f ? DARK : WHITE); c.text(b.x + 78, b.y + 42, n, 28, Fonts::SemiBold, f ? DARK : WHITE); }
     const char* names[3] = { "movies", "series", "live" };
     for (int i = 0; i < 3; i++) {
-        bool f = i == menuAt; Rect r{ 120 + i * 580.f, 290, 520, 500 };
+        bool f = i == menuAt; Rect r{ 120 + i * 580.f, 290, 520, 500 }; hit(r, HMenu, i);
         if (f) { r = { r.x - 20, r.y - 20, r.w + 40, r.h + 40 }; c.shadow(r, 44, 46, rgb(0xE8772E, .55f)); c.box(r, 44, rgb(0x1A1310)); }
         c.box(r, 44, rgb(0xFFFFFF, f ? .22f : .13f), rgb(0xFFFFFF, f ? .10f : .04f));
         c.glowIn(r, 44, r.x + r.w - 110, r.y + 70, 250, rgb(0xFF9A4D, f ? .42f : .20f));
@@ -215,22 +262,24 @@ void App::drawMenu(Canvas& c) {
         icon(c, i, r.x + 46, r.y + 60, f ? 1.35f : 1.2f, k);
         c.text(r.x + 50, r.y + r.h - 60, t(names[i]), f ? 74 : 68, Fonts::ExtraBold, k, r.w - 80);
     }
+    if (!licenseA.empty()) { float w = c.text(120, 1030, licenseA, 24, Fonts::SemiBold, SOFT); c.text(120 + w + 18, 1030, licenseB, 24, Fonts::Regular, rgb(0x8F857C)); }
     if (setupStatus.empty() && setupAt.empty()) return;
     c.text(120, 908, setupStatus, 28, Fonts::SemiBold, WHITE, 1680);
+    if (!setupAt.empty()) drawQr(c, setupAt, 1590, 822, 210);
     if (!setupAt.empty()) { float w = c.text(120, 962, t("setup") + "  ", 30, Fonts::Regular, SOFT); c.text(120 + w, 962, setupAt, 34, Fonts::ExtraBold, ACCENT); }
 }
 void App::drawLive(Canvas& c) {
     drawRail(c); clock(c, 1880);
     if (groups.empty()) { c.text(LEFT, 200, t("empty"), 34, Fonts::Regular, SOFT); return; }
     std::string label = t("cats"); float bw = c.measure(label, 27, Fonts::SemiBold) + 86;
-    Rect b{ 190, 16, bw, 54 }; c.box(b, 27, rgb(0xFFFFFF, .07f)); c.border(b, 27, 2, picking ? ACCENT : rgb(0xFFFFFF, .14f));
+    Rect b{ 190, 16, bw, 54 }; hit(b, HCats); c.box(b, 27, rgb(0xFFFFFF, .07f)); c.border(b, 27, 2, picking ? ACCENT : rgb(0xFFFFFF, .14f));
     c.text(b.x + 26, 53, label, 27, Fonts::SemiBold, WHITE); float ax = b.x + bw - 36;
     if (picking) c.triangle(ax - 8, 48, ax + 8, 48, ax, 38, WHITE); else c.triangle(ax - 8, 38, ax + 8, 38, ax, 48, WHITE);
     c.text(b.x + bw + 34, 54, groups[group].empty() ? t("other") : groups[group], 34, Fonts::ExtraBold, WHITE, 1000);
     auto& list = inGroup[group];
     for (int i = chanRow * COLS; i < std::min((int)list.size(), (chanRow + ROWS) * COLS); i++) {
         auto& ch = lib.live[list[i]]; bool f = i == chan && !onGroups && !picking;
-        Rect r{ 190 + (i % COLS) * 284.f, 110 + (i / COLS - chanRow) * 284.f, 272, 272 };
+        Rect r{ 190 + (i % COLS) * 284.f, 110 + (i / COLS - chanRow) * 284.f, 272, 272 }; hit(r, HChan, i);
         if (f) c.shadow(r, 22, 26, rgb(0xE8772E, .5f));
         c.box(r, 22, rgb(f ? 0x4A2C1A : 0x2A2523), rgb(f ? 0x2A1A12 : 0x171413)); c.border(r, 22, f ? 5.f : 1.f, f ? ACCENT : rgb(0xFFFFFF, .10f));
         c.text(r.x + 16, r.y + 32, std::to_string(list[i] + 1), 19, Fonts::SemiBold, SOFT);
@@ -244,18 +293,18 @@ void App::drawLive(Canvas& c) {
     float x = bar.x + 16 - std::max(0.f, at - 500);
     for (int i = 0; i < (int)groups.size() && x < bar.x + bar.w; i++) {
         float w = c.measure(groups[i], 27, Fonts::Regular) + 72;
-        if (x + w > bar.x) { bool on = i == group; if (on) c.box({ x + 4, bar.y + 9, w - 8, 56 }, 28, onGroups ? ACCENT : rgb(0xFF9A4D, .32f)); c.text(x + 36, bar.y + 47, groups[i], 27, on ? Fonts::SemiBold : Fonts::Regular, on && onGroups ? DARK : WHITE); }
+        if (x + w > bar.x) { bool on = i == group; hit({ x, bar.y, w, bar.h }, HGroup, i); if (on) c.box({ x + 4, bar.y + 9, w - 8, 56 }, 28, onGroups ? ACCENT : rgb(0xFF9A4D, .32f)); c.text(x + 36, bar.y + 47, groups[i], 27, on ? Fonts::SemiBold : Fonts::Regular, on && onGroups ? DARK : WHITE); }
         x += w;
     }
     c.unclip();
     if (picking) drawPicker(c);
 }
 void App::drawPicker(Canvas& c) {
-    int total = ((int)groups.size() + PICK_COLS - 1) / PICK_COLS, shown = std::min(total, PICK_ROWS), first = std::clamp(pick / PICK_COLS - PICK_ROWS / 2, 0, std::max(0, total - PICK_ROWS));
-    Rect p{ 190, 84, 1692, 36 + shown * 66.f }; c.shadow(p, 22, 50, rgb(0, .8f)); c.box(p, 22, rgb(0x1F1A16)); c.border(p, 22, 2, rgb(0xFFFFFF, .14f));
+    int total = ((int)groups.size() + PICK_COLS - 1) / PICK_COLS, shown = std::min(total, PICK_ROWS), first = pickFirst = std::clamp(std::clamp(pickFirst, pick / PICK_COLS - PICK_ROWS + 1, pick / PICK_COLS), 0, std::max(0, total - PICK_ROWS)); hits.clear(); hit({ 0, 0, 1920, 1080 }, HBack);
+    Rect p{ 190, 84, 1692, 36 + shown * 66.f }; hit(p, HNothing); c.shadow(p, 22, 50, rgb(0, .8f)); c.box(p, 22, rgb(0x1F1A16)); c.border(p, 22, 2, rgb(0xFFFFFF, .14f));
     float w = (p.w - 48) / PICK_COLS;
     for (int i = first * PICK_COLS; i < std::min((int)groups.size(), (first + shown) * PICK_COLS); i++) {
-        Rect r{ p.x + 24 + (i % PICK_COLS) * w + 6, p.y + 21 + (i / PICK_COLS - first) * 66.f, w - 12, 60 }; bool f = i == pick;
+        Rect r{ p.x + 24 + (i % PICK_COLS) * w + 6, p.y + 21 + (i / PICK_COLS - first) * 66.f, w - 12, 60 }; bool f = i == pick; hit(r, HPick, i);
         c.box(r, 12, f ? ACCENT : rgb(0xFFFFFF, .06f)); if (i == group && !f) c.box({ r.x, r.y + 12, 5, 36 }, 2, ACCENT);
         std::string n = std::to_string(inGroup[i].size()); float nw = c.measure(n, 20, Fonts::Regular);
         c.text(r.x + 20, r.y + 39, groups[i].empty() ? t("other") : groups[i], 24, Fonts::SemiBold, f ? DARK : WHITE, r.w - 60 - nw); c.text(r.x + r.w - 20 - nw, r.y + 38, n, 20, Fonts::Regular, f ? DARK : SOFT);
@@ -278,32 +327,45 @@ void App::drawRows(Canvas& c) {
     const Tile& x = rows[row].tiles[rows[row].focus];
     c.text(LEFT, 132, rows[row].title, 22, Fonts::ExtraBold, ACCENT, 1200);
     c.text(LEFT, 214, tileTitle(x), 76, Fonts::ExtraBold, WHITE, 1400);
-    int y = x.movie >= 0 ? lib.movies[x.movie].year : lib.series[x.series].year; if (y) c.text(LEFT, 270, std::to_string(y), 24, Fonts::Regular, SOFT);
+    int y = x.movie >= 0 ? lib.movies[x.movie].year : lib.series[x.series].year; auto* d = svc.details ? svc.details(x.series >= 0, x.series >= 0 ? x.series : x.movie, false) : nullptr;
+    std::string meta = y ? std::to_string(y) : ""; if (d) { if (!d->rating.empty()) meta += (meta.empty() ? "" : "   ·   ") + (d->ratingFrom.empty() ? "" : d->ratingFrom + " ") + d->rating; if (d->minutes) meta += (meta.empty() ? "" : "   ·   ") + std::to_string(d->minutes) + " min"; if (!d->genre.empty()) meta += (meta.empty() ? "" : "   ·   ") + d->genre; }
+    c.text(LEFT, 270, meta, 24, Fonts::Regular, rgb(0xD9CFC6), 1100);
     for (int i = row; i < (int)rows.size() && i < row + 2; i++) {
         const Row& r = rows[i]; float top = 350 + (i - row) * 470.f;
         c.text(LEFT, top + 10, r.title, 30, Fonts::ExtraBold, WHITE, 1500);
         for (int k = r.first; k < std::min((int)r.tiles.size(), r.first + TILES + 1); k++) {
-            Rect p{ LEFT + (k - r.first) * 244.f, top + 34, 220, 330 }; bool f = i == row && k == r.focus;
+            Rect p{ LEFT + (k - r.first) * 244.f, top + 34, 220, 330 }; bool f = i == row && k == r.focus; hit(p, HTile, i, k);
             poster(c, r.tiles[k], p, f); c.text(p.x, p.y + 366, tileTitle(r.tiles[k]), 22, Fonts::SemiBold, WHITE, 220);
         }
     }
 }
 void App::drawDetails(Canvas& c) {
     drawRail(c); clock(c, 1862);
-    bool show = cur.series >= 0; float x = show ? LEFT : 700;
-    if (!show) { Tile p = cur; poster(c, p, { LEFT, 130, 440, 660 }, false); }
-    const std::string& title = tileTitle(cur);
+    bool show = cur.series >= 0; float x = show ? LEFT : 640; auto* d = svc.details ? svc.details(show, show ? cur.series : cur.movie, true) : nullptr; bool cast = d && !d->cast.empty();
+    if (!show) { Tile p = cur; poster(c, p, { LEFT, 110, 380, 570 }, false); }
+    const std::string& title = tileTitle(cur); float width = show && cast ? 880 : 1150;
     int year = show ? lib.series[cur.series].year : lib.movies[cur.movie].year;
-    c.paragraph(x, 210, 1100, title, 68, Fonts::ExtraBold, WHITE, 78, 2);
-    float y = 210 + (c.measure(title, 68, Fonts::ExtraBold) > 1100 ? 78 : 0) + 50;
-    std::string meta = year ? std::to_string(year) : ""; const std::string& g = show ? lib.series[cur.series].group : lib.movies[cur.movie].group;
-    if (!g.empty()) meta += (meta.empty() ? "" : "  ·  ") + g;
-    c.text(x, y, meta, 24, Fonts::Regular, SOFT, 1100); y += 50;
+    c.paragraph(x, 172, width, title, 60, Fonts::ExtraBold, WHITE, 68, 2);
+    float y = 172 + (c.measure(title, 60, Fonts::ExtraBold) > width ? 68 : 0) + 34, mx = x;
+    auto pill = [&](const std::string& s, bool gold) { if (s.empty()) return; float w = std::min(420.f, c.measure(s, 22, Fonts::SemiBold)) + 32; if (mx + w > x + width + 60) return; Rect p{ mx, y, w, 40 }; c.box(p, 12, gold ? rgb(0xD9A441) : rgb(0xFFFFFF, .10f)); c.text(mx + 16, y + 28, s, 22, Fonts::SemiBold, gold ? DARK : WHITE, 420); mx += w + 12; };
+    if (d && !d->rating.empty()) pill((d->ratingFrom.empty() ? "★" : d->ratingFrom) + " " + d->rating, true);
+    pill(year ? std::to_string(year) : "", false); if (d && d->minutes) pill(std::to_string(d->minutes) + " min", false); if (d) pill(d->genre, false); pill(show ? lib.series[cur.series].group : lib.movies[cur.movie].group, false);
+    y += 84; if (d && !d->plot.empty()) y += c.paragraph(x, y, width, d->plot, 25, Fonts::Regular, rgb(0xE2D9D0), 37, show ? 4 : 7) + 4;
+    if (cast) {
+        int n = (int)std::min<size_t>(show ? 5 : 8, d->cast.size()); float pw = show ? 126 : 150, ph = show ? 168 : 206, step = show ? 143 : 206, cx = show ? 1130 : LEFT, cy = show ? 128 : 758;
+        if (!show) c.text(cx, 736, t("cast"), 24, Fonts::ExtraBold, rgb(0xFFB27A));
+        for (int i = 0; i < n; i++) {
+            auto& p = d->cast[i]; Rect b{ cx + (float)i * step, cy, pw, ph }; c.box(b, 18, rgb(0x3A2A20), rgb(0x15110F)); auto im = svc.image && !p.photo.empty() ? svc.image(p.photo) : nullptr;
+            if (im) c.image(*im, b, 18, true); else { std::string a; for (size_t k = 0; k < p.name.size(); k++) if ((!k || p.name[k - 1] == ' ') && std::isupper((unsigned char)p.name[k]) && a.size() < 2) a += p.name[k]; c.text(b.x + pw / 2 - c.measure(a, 40, Fonts::ExtraBold) / 2, b.y + ph / 2 + 14, a, 40, Fonts::ExtraBold, rgb(0xFFB27A, .75f)); }
+            c.text(b.x, b.y + ph + 28, p.name, show ? 17 : 20, Fonts::SemiBold, WHITE, step - 10); c.text(b.x, b.y + ph + 53, p.role, show ? 15 : 17, Fonts::Regular, SOFT, step - 10);
+        }
+    }
+    if (show) y = std::max(y, 480.f); y = std::min(y, show ? 496.f : 600.f);
     std::string id; std::string what;
     if (show) { auto& e = lib.series[cur.series].episodes; if (episode < (int)e.size()) { id = e[episode].id; char b[32]; std::snprintf(b, sizeof b, ": S%02dE%02d", e[episode].season, e[episode].number); what = b; } } else id = lib.movies[cur.movie].id;
     std::string names[2] = { t(history.resumeAt(id) > 0 ? "resume" : "watch") + what, t("restart") }; float bx = x;
     for (int i = 0; i < 2; i++) {
-        bool f = button == i && !onEpisodes; float w = c.measure(names[i], 26, Fonts::SemiBold) + (i ? 64 : 100); Rect r{ bx, y, w, 64 };
+        bool f = button == i && !onEpisodes; float w = c.measure(names[i], 26, Fonts::SemiBold) + (i ? 64 : 100); Rect r{ bx, y, w, 64 }; hit(r, HButton, i);
         if (f) c.shadow(r, 32, 26, rgb(0xE8772E, .45f)); c.box(r, 32, f ? ACCENT : rgb(0xFFFFFF, .09f)); float tx = r.x + 32; if (!i) { c.triangle(tx, y + 20, tx, y + 44, tx + 20, y + 32, f ? DARK : WHITE); tx += 36; }
         c.text(tx, y + 41, names[i], 26, Fonts::SemiBold, f ? DARK : WHITE); bx += w + 18;
     }
@@ -311,10 +373,10 @@ void App::drawDetails(Canvas& c) {
     auto& s = lib.series[cur.series]; if (s.episodes.empty()) { c.text(LEFT, 700, t("empty"), 28, Fonts::Regular, SOFT); return; }
     int first = std::clamp(epFirst, std::max(0, episode - EPISODES + 1), episode); epFirst = first;
     c.text(LEFT, 610, t("season") + " " + std::to_string(s.episodes[episode].season), 30, Fonts::ExtraBold, WHITE);
-    auto img = svc.image && !s.poster.empty() ? svc.image(s.poster) : nullptr;
+    auto poster = svc.image && !s.poster.empty() ? svc.image(s.poster) : nullptr;
     for (int i = first; i < std::min((int)s.episodes.size(), first + EPISODES + 1); i++) {
-        auto& e = s.episodes[i]; Rect r{ LEFT + (i - first) * 326.f, 650, 300, 169 }; bool f = onEpisodes && i == episode;
-        if (f) c.shadow(r, 16, 26, rgb(0xE8772E, .5f)); c.box(r, 16, rgb(0x3A2A22), rgb(0x1A1412)); if (img) { c.image(*img, r, 16, true); c.box(r, 16, rgb(0, .35f)); }
+        auto& e = s.episodes[i]; Rect r{ LEFT + (i - first) * 326.f, 650, 300, 169 }; hit(r, HEpisode, i); bool f = onEpisodes && i == episode;
+        if (f) c.shadow(r, 16, 26, rgb(0xE8772E, .5f)); c.box(r, 16, rgb(0x3A2A22), rgb(0x1A1412)); auto own = svc.image && !e.still.empty() ? svc.image(e.still) : nullptr; if (auto img = own ? own : poster) { c.image(*img, r, 16, true); c.box(r, 16, rgb(0, own ? .2f : .35f)); }
         c.text(r.x + 18, r.y + 46, "E" + std::to_string(e.number), 32, Fonts::ExtraBold, WHITE);
         if (history.seen(e.id)) { c.box({ r.x + 252, r.y + 14, 34, 34 }, 17, ACCENT); c.line(r.x + 261, r.y + 32, r.x + 267, r.y + 38, 4, DARK); c.line(r.x + 267, r.y + 38, r.x + 278, r.y + 25, 4, DARK); }
         else if (double p = history.progress(e.id)) { c.box({ r.x + 14, r.y + 148, 272, 8 }, 4, rgb(0, .6f)); c.box({ r.x + 14, r.y + 148, 272 * (float)p, 8 }, 4, ACCENT); }
@@ -323,44 +385,71 @@ void App::drawDetails(Canvas& c) {
     }
 }
 void App::draw(Canvas& c) {
-    background(c);
+    hits.clear();
+    if (wall.on) { background(c); Card keep = std::move(card); card = wall; drawCard(c); card = std::move(keep); hits.clear(); return; }
+    { const Tile* x = scr == Details ? &cur : (scr == Movies || scr == Shows) && !rows.empty() ? &rows[row].tiles[rows[row].focus] : nullptr; background(c, x, scr == Details); }
     drawScreen(c);
     if (note.empty()) return;
     float w = std::min(1500.f, c.measure(note, 28, Fonts::SemiBold) + 80); Rect r{ 960 - w / 2, 960, w, 72 };
     c.shadow(r, 36, 30, rgb(0, .7f)); c.box(r, 36, rgb(0x2A211B)); c.border(r, 36, 2, rgb(0xFFFFFF, .16f)); c.text(r.x + 40, r.y + 46, note, 28, Fonts::SemiBold, WHITE, w - 80);
 }
+static void optionIcon(Canvas& c, int which, float x, float y, Color k) {                     // 36x36
+    auto L = [&](float a, float b, float d, float e) { c.line(x + a * 1.5f, y + b * 1.5f, x + d * 1.5f, y + e * 1.5f, 2.8f, k); }; auto B = [&](float a, float b, float w, float h, float r) { c.border({ x + a * 1.5f - 1.4f, y + b * 1.5f - 1.4f, w * 1.5f + 2.8f, h * 1.5f + 2.8f }, r * 1.5f, 2.8f, k); };
+    if (which == 0) { B(3, 5, 18, 12, 2); L(8, 21, 16, 21); L(12, 17, 12, 21); } else if (which == 1) { B(3, 3, 18, 18, 9); L(12, 7, 12, 12); L(12, 12, 15, 14); } else if (which == 2) { B(3, 5, 18, 14, 2); L(7, 14, 11, 14); L(13, 14, 17, 14); L(7, 10, 17, 10); }
+    else if (which == 3) { B(3, 3, 18, 18, 9); L(8, 12, 11, 15); L(11, 15, 16, 9); } else { B(3, 3, 18, 18, 9); L(12, 11, 12, 17); L(12, 7.4f, 12, 7.6f); }
+}
+void App::drawQr(Canvas& c, const std::string& text, float x, float y, float size) {
+    auto q = qrcodegen::QrCode::encodeText(text.c_str(), qrcodegen::QrCode::Ecc::MEDIUM); int n = q.getSize(); float k = std::floor(size / (float)(n + 4)), side = k * (float)(n + 4); Rect b{ x + (size - side) / 2, y + (size - side) / 2, side, side }; c.box(b, 16, rgb(0xFFFFFF));
+    for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) if (q.getModule(i, j)) c.box({ b.x + (float)(i + 2) * k, b.y + (float)(j + 2) * k, k, k }, 0, rgb(0));
+}
 void App::drawOptions(Canvas& c) {
-    c.text(120, 122, t("settings"), 58, Fonts::ExtraBold, WHITE); clock(c, 1800);
+    c.box({ 519, 0, 1, 1080 }, 0, rgb(0xFFFFFF, .07f)); c.text(74, 116, t("settings"), 52, Fonts::ExtraBold, WHITE, 430);
     for (int i = 0; i < (int)sections.size(); i++) {
-        bool on = i == section, f = on && !onLines; Rect r{ 100, 190 + i * 92.f, 480, 78 };
-        if (f) c.shadow(r, 20, 24, rgb(0xE8772E, .45f)); if (on) c.box(r, 20, f ? ACCENT : rgb(0xFF9A4D, .28f));
-        c.text(r.x + 32, r.y + 50, sections[i].title, 32, Fonts::SemiBold, f ? DARK : on ? WHITE : SOFT, 420);
+        bool on = i == section, f = on && !onLines; Rect r{ 56, 166 + i * 94.f, 436, 84 }; hit(r, HSection, i); Color k = f ? DARK : on ? WHITE : SOFT;
+        if (f) c.shadow(r, 22, 26, rgb(0xFF9A4D, .45f)); if (on) c.box(r, 22, f ? ACCENT : rgb(0xFFFFFF, .06f));
+        optionIcon(c, sections[i].icon, r.x + 24, r.y + 24, k); c.text(r.x + 82, r.y + 53, sections[i].title, 32, Fonts::SemiBold, k, 340);
     }
     if (section >= (int)sections.size()) return;
-    auto& s = sections[section]; Rect p{ 640, 190, 1180, 780 }; c.box(p, 32, rgb(0xFFFFFF, .06f)); c.border(p, 32, 2, rgb(0xFFFFFF, .10f));
-    float y = p.y + 34; if (!s.note.empty()) y += c.paragraph(p.x + 50, p.y + 64, p.w - 100, s.note, 26, Fonts::Regular, SOFT, 36, 5) + 26;
+    auto& s = sections[section]; const float X = 600, W = 1200; c.text(X, 116, s.title, 44, Fonts::ExtraBold, WHITE); clock(c, 1800); float y = 150;
+    if (!s.note.empty()) y += c.paragraph(X, y + 20, W, s.note, 26, Fonts::Regular, SOFT, 36, 4) + 8;
+    y += 14;
     for (int i = 0; i < (int)s.rows.size(); i++) {
-        auto& x = s.rows[i]; Rect r{ p.x + 24, y + i * 84.f, p.w - 48, 76 }; bool f = onLines && i == line;
-        if (f) c.box(r, 20, ACCENT); float vw = std::min(560.f, c.measure(x.value, 28, Fonts::Regular));
-        c.text(r.x + 28, r.y + 49, x.label, 30, Fonts::SemiBold, f ? DARK : WHITE, r.w - 90 - vw); c.text(r.x + r.w - 28 - vw, r.y + 48, x.value, 28, Fonts::Regular, f ? DARK : SOFT, 560);
+        auto& x = s.rows[i]; bool f = onLines && i == line;
+        if (x.kind == Setting::Info) { c.text(X + 30, y + 34, x.label, 24, Fonts::Regular, SOFT, 560); float w = std::min(620.f, c.measure(x.value, 24, Fonts::SemiBold)); c.text(X + W - 30 - w, y + 34, x.value, 24, Fonts::SemiBold, WHITE, 620); y += 48; continue; }
+        if (x.kind == Setting::Button) {
+            bool qr = !s.qr.empty() && i == 0; Rect r{ X, y, W, qr ? 250.f : x.value.empty() ? 84.f : 122.f }; hit(r, HLine, i); if (f) c.shadow(r, 24, 26, rgb(0xFF9A4D, .45f)); c.box(r, 24, f ? ACCENT : rgb(0xFFFFFF, .07f)); c.border(r, 24, 2, f ? rgb(0xFFC08F) : rgb(0xFFFFFF, .10f));
+            float w = qr ? W - 330 : W - 64; c.text(r.x + 32, r.y + (qr ? 62 : x.value.empty() ? 53 : 54), x.label, 32, Fonts::ExtraBold, f ? DARK : WHITE, w); if (!x.value.empty()) c.paragraph(r.x + 32, r.y + (qr ? 104 : 92), w, x.value, 24, Fonts::Regular, f ? rgb(0x3A2010) : SOFT, 34, qr ? 3 : 1);
+            if (qr) { drawQr(c, s.qr, r.x + W - 236, r.y + 20, 210); c.text(r.x + 32, r.y + 216, s.qrText, 28, Fonts::ExtraBold, f ? DARK : ACCENT, w); }
+            y += r.h + 20; continue;
+        }
+        Rect r{ X, y, W, 80 }; hit(r, HLine, i); if (f) { c.box(r, 20, rgb(0xFF9A4D, .14f)); c.border(r, 20, 2, ACCENT); } else if (i && s.rows[i - 1].kind != Setting::Button) c.box({ X, y - 3, W, 1 }, 0, rgb(0xFFFFFF, .06f));
+        c.text(r.x + 30, r.y + 51, x.label, 29, Fonts::SemiBold, WHITE, 560); float right = r.x + W - 30, vw = std::min(560.f, c.measure(x.value, 28, Fonts::Regular)); Color v = f ? WHITE : SOFT; bool cycle = x.kind == Setting::Cycle;
+        if (cycle) { hit({ right - 40, y, 70, 80 }, HMore, i); c.line(right - 14, y + 31, right - 5, y + 40, 4, ACCENT); c.line(right - 5, y + 40, right - 14, y + 49, 4, ACCENT); right -= 40; c.text(right - vw, r.y + 50, x.value, 28, Fonts::Regular, v, 560); float l = right - vw - 26; hit({ l - 24, y, 48, 80 }, HLess, i); c.line(l + 4, y + 31, l - 5, y + 40, 4, ACCENT); c.line(l - 5, y + 40, l + 4, y + 49, 4, ACCENT); }
+        else { c.line(right - 12, y + 32, right - 4, y + 40, 3, rgb(0x7D736B)); c.line(right - 4, y + 40, right - 12, y + 48, 3, rgb(0x7D736B)); c.text(right - 34 - vw, r.y + 50, x.value, 28, Fonts::Regular, v, 560); }
+        y += 88;
     }
+    if (!s.status.empty()) c.text(X, y + 40, s.status, 26, Fonts::SemiBold, rgb(0x8FD19E), W);
     if (!choices.empty()) drawChoices(c);
     if (card.on) drawCard(c);
 }
 void App::drawChoices(Canvas& c) {
-    constexpr int SHOWN = 11; int n = (int)choices.size(), first = std::clamp(choiceAt - SHOWN / 2, 0, std::max(0, n - SHOWN)), shown = std::min(n, SHOWN);
-    c.box({ 0, 0, 1920, 1080 }, 0, rgb(0, .6f)); float h = 130 + shown * 70.f; Rect p{ 610, 540 - h / 2, 700, h }; c.box(p, 30, rgb(0x1F1A16)); c.border(p, 30, 2, rgb(0xFFFFFF, .16f)); c.text(p.x + 44, p.y + 68, choiceTitle, 34, Fonts::ExtraBold, WHITE, 610);
-    for (int i = first; i < first + shown; i++) { Rect r{ p.x + 24, p.y + 104 + (i - first) * 70.f, p.w - 48, 64 }; bool f = i == choiceAt; if (f) c.box(r, 18, ACCENT); c.text(r.x + 26, r.y + 43, choices[i], 29, f ? Fonts::SemiBold : Fonts::Regular, f ? DARK : WHITE, r.w - 50); }
+    constexpr int SHOWN = 11; int n = (int)choices.size(), shown = std::min(n, SHOWN), first = choiceFirst = std::clamp(std::clamp(choiceFirst, choiceAt - SHOWN + 1, choiceAt), 0, std::max(0, n - SHOWN));
+    hits.clear(); hit({ 0, 0, 1920, 1080 }, HBack); c.box({ 0, 0, 1920, 1080 }, 0, rgb(0, .6f)); float h = 130 + shown * 70.f; Rect p{ 560, 540 - h / 2, 800, h }; hit(p, HNothing); c.box(p, 30, rgb(0x1F1A16)); c.border(p, 30, 2, rgb(0xFFFFFF, .16f)); c.text(p.x + 44, p.y + 68, choiceTitle, 34, Fonts::ExtraBold, WHITE, 710);
+    for (int i = first; i < first + shown; i++) {
+        Rect r{ p.x + 24, p.y + 104 + (i - first) * 70.f, p.w - 48, 64 }; hit(r, HChoice, i); bool f = i == choiceAt; if (f) c.box(r, 18, ACCENT); Color k = f ? DARK : WHITE; float x = r.x + 26;
+        if (!ticked.empty()) { Rect b{ x, r.y + 16, 32, 32 }; if (ticked[i]) c.box(b, 9, f ? DARK : ACCENT); c.border(b, 9, 3, f ? DARK : ticked[i] ? ACCENT : SOFT); if (ticked[i]) { Color m = f ? ACCENT : DARK; c.line(b.x + 8, b.y + 17, b.x + 14, b.y + 23, 4, m); c.line(b.x + 14, b.y + 23, b.x + 25, b.y + 10, 4, m); } x += 54; }
+        c.text(x, r.y + 43, choices[i], 29, f ? Fonts::SemiBold : Fonts::Regular, k, r.x + r.w - x - 20);
+    }
+    if (n > SHOWN) { float th = (float)shown * 70.f, k = th * SHOWN / (float)n; c.box({ p.x + p.w - 14, p.y + 104 + (th - k) * (float)first / (float)(n - SHOWN), 5, k }, 2, rgb(0xFFFFFF, .3f)); }
 }
 void App::drawCard(Canvas& c) {
+    hits.clear(); hit({ 0, 0, 1920, 1080 }, HBack);
     c.box({ 0, 0, 1920, 1080 }, 0, rgb(0, .65f)); Rect p{ 330, 210, 1260, 660 }; c.shadow(p, 40, 50, rgb(0, .8f)); c.box(p, 40, rgb(0x1F1A16)); c.border(p, 40, 2, rgb(0xFFFFFF, .16f));
     float w = card.qr.empty() ? 1120 : 700; c.text(p.x + 70, p.y + 110, card.title, 50, Fonts::ExtraBold, WHITE, w);
     float y = p.y + 180 + c.paragraph(p.x + 70, p.y + 180, w, card.text, 28, Fonts::Regular, SOFT, 40, 7);
     if (!card.code.empty()) { int size = 84; while (size > 30 && c.measure(card.code, size, Fonts::ExtraBold) > w) size -= 4; c.text(p.x + 70, y + 70, card.code, size, Fonts::ExtraBold, ACCENT, w); }
     if (!card.status.empty()) c.text(p.x + 70, p.y + 600, card.status, 28, Fonts::SemiBold, WHITE, w);
-    if (card.qr.empty()) return;
-    auto q = qrcodegen::QrCode::encodeText(card.qr.c_str(), qrcodegen::QrCode::Ecc::MEDIUM); int n = q.getSize(); float k = std::floor(330.f / (float)(n + 4)), side = k * (float)(n + 4); Rect b{ p.x + p.w - 60 - side, p.y + 150, side, side }; c.box(b, 18, rgb(0xFFFFFF));
-    for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) if (q.getModule(i, j)) c.box({ b.x + (float)(i + 2) * k, b.y + (float)(j + 2) * k, k, k }, 0, rgb(0));
+    if (!card.qr.empty()) drawQr(c, card.qr, p.x + p.w - 390, p.y + 150, 330);
 }
 void App::drawScreen(Canvas& c) { switch (scr) { case Menu: drawMenu(c); break; case Live: drawLive(c); break; case Movies: case Shows: drawRows(c); break; case Details: drawDetails(c); break; case Options: drawOptions(c); } }
 }

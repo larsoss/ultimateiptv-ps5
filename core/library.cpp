@@ -2,6 +2,8 @@
 #include "core/json.hpp"
 #include "core/text.hpp"
 #include <algorithm>
+#include <cstdio>
+#include <cstdlib>
 #include <unordered_map>
 
 namespace ui4 {
@@ -78,7 +80,7 @@ Library parseM3u(std::string_view text) {
         else if (parseEpisode(name, ep)) {
             auto at = seriesAt.emplace(titleKey(ep.series), lib.series.size());
             if (at.second) lib.series.push_back({ "m3u:" + titleKey(ep.series), withoutYear(ep.series), g, logo, yearOf(ep.series), {}, true });
-            lib.series[at.first->second].episodes.push_back({ line, name, line, ep.season, ep.number });
+            lib.series[at.first->second].episodes.push_back({ line, name, line, ep.season, ep.number, "" });
         } else lib.movies.push_back({ line, withoutYear(name), g, logo, line, yearOf(name) });
         info.clear();
     }
@@ -160,12 +162,21 @@ void Xtream::loadFilms(Library& lib) {
         for (auto& x : j.items) { std::string n = x.str("name"); lib.series.push_back({ x.str("series_id"), withoutYear(n), cats[x.str("category_id")], x.str("cover"), yearOf(n), {}, false }); }
     }
 }
+std::string wideTmdb(std::string u) { size_t p = u.find("image.tmdb.org/t/p/"); if (p != std::string::npos) { p += 19; size_t e = u.find('/', p); if (e != std::string::npos) u.replace(p, e - p, "w1280"); } return u; }
+bool Xtream::loadDetails(bool series, const std::string& id, TitleInfo& d) {
+    Json j; std::string e; if (!fetch(series ? "get_series_info&series_id=" + urlEncode(id) : "get_vod_info&vod_id=" + urlEncode(id), j, e)) return false;
+    auto& i = j["info"]; auto first = [](const Json& x) { std::string u = x.type == Json::Array ? (x.items.empty() ? "" : x.items[0].text) : x.text; return u.rfind("http", 0) == 0 ? u : u.size() > 5 && u[0] == '/' ? "https://image.tmdb.org/t/p/w1280" + u : std::string(); };
+    d.plot = i.str("plot", i.str("description")); d.genre = i.str("genre"); d.backdrop = wideTmdb(first(i["backdrop_path"])); d.minutes = (int)i.num("duration_secs") / 60; if (d.minutes <= 0) d.minutes = (int)i.num("episode_run_time");
+    double r = std::atof(i.str("rating").c_str()); if (r > 0 && r <= 10) { char b[16]; std::snprintf(b, sizeof b, "%.1f", r); d.rating = b; }
+    std::string c = i.str("cast", i.str("actors")); for (size_t k = 0; k < c.size() && d.cast.size() < 8;) { size_t n = std::min(c.find(',', k), c.size()); std::string x = trim(c.substr(k, n - k)); if (!x.empty()) d.cast.push_back({ x, "", "" }); k = n + 1; }
+    return true;
+}
 bool Xtream::loadEpisodes(Series& s, std::string& error) {
     Json j;
     if (!fetch("get_series_info&series_id=" + urlEncode(s.id), j, error)) return false;
     s.episodes.clear();
     auto add = [&](const Json& list) {
-        for (auto& x : list.items) s.episodes.push_back({ "x:e" + x.str("id"), x.str("title"), base + "/series/" + urlEncode(user) + "/" + urlEncode(pass) + "/" + x.str("id") + "." + x.str("container_extension", "mp4"), (int)x.num("season"), (int)x.num("episode_num") });
+        for (auto& x : list.items) s.episodes.push_back({ "x:e" + x.str("id"), x.str("title"), base + "/series/" + urlEncode(user) + "/" + urlEncode(pass) + "/" + x.str("id") + "." + x.str("container_extension", "mp4"), (int)x.num("season"), (int)x.num("episode_num"), x["info"].str("movie_image") });
     };
     for (auto& f : j["episodes"].fields) add(f.second);         // {"1": [...]}; some servers send [[...]]
     for (auto& f : j["episodes"].items) add(f);

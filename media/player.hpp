@@ -1,6 +1,7 @@
 // Plays a channel, movie or episode: FFmpeg reads and decodes, sound goes to SDL, pictures come out ready for the screen.
 #pragma once
 #include "core/http.hpp"
+#include "ui/canvas.hpp"
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -40,6 +41,7 @@ private:
     std::shared_ptr<Session> now; std::unique_ptr<Sound> sound;
     bool blueFirst; std::function<void(const std::string&)> log;
 };
+std::shared_ptr<Image> mediaPicture(const std::string& bytes);        // WebP
 /** https over FFmpeg; the core gets it as ui4::secureGet. */
 HttpAnswer mediaGet(const std::string& url, size_t maxBytes, int timeoutSec, const std::atomic<bool>* stop);
 HttpAnswer mediaRequest(const Request& r, size_t maxBytes, int timeoutSec, const std::atomic<bool>* stop);       // http and https, with headers

@@ -1,4 +1,6 @@
 // Host tests: make test
+#include "core/groups.hpp"
+#include "core/license.hpp"
 #include "core/opensubs.hpp"
 #include "core/history.hpp"
 #include "core/json.hpp"
@@ -77,12 +79,18 @@ int main() {
     }
     { std::string e; Fetch f = [](const Request& r) { HttpAnswer a; a.status = 200; if (r.method == "POST") a.body = R"({"link":"https://x/y.srt"})"; else if (r.url == "https://x/y.srt") a.body = "1\n00:00:01,000 --> 00:00:02,000\nHoi\n"; else a.body = R"({"data":[{"attributes":{"release":"A","from_trusted":false,"download_count":5,"files":[{"file_id":11}],"feature_details":{"title":"Heat"}}},{"attributes":{"release":"B","from_trusted":true,"files":[{"file_id":12}],"feature_details":{"title":"Heat"}}},{"attributes":{"release":"C","files":[{"file_id":13}],"feature_details":{"title":"Heat Wave"}}}]})"; return a; };
         auto l = findSubtitles(f, "k", { "Heat", 1995 }, "nl", e); CHECK(l.size() == 2 && l[0].file == 12); CHECK(parseSubtitles(getSubtitle(f, "k", 12, e)).size() == 1); }
+    { License l; long long now = 1000000; CHECK(l.state(now) == License::Unknown); auto rq = licenseRequest(l, "ps5-abcdefgh", "1"); CHECK(rq.method == "POST" && rq.body.find("\"platform\":\"ps5\"") != std::string::npos);
+        CHECK(l.take(R"({"code":"ABCD-EFGH","status":"trial","ended":null,"trialEnds":173800000,"tester":false,"free":true,"prices":{"6m":"3.99","1y":"5.99","life":"19.99"},"activateUrl":"https://u/activate?code=ABCD-EFGH","serverTime":1000000})", now)); CHECK(l.state(now) == License::Trial && l.daysLeft(now) == 2 && l.price6 == "3.99" && l.state(900000000000) == License::Trial);
+        License k; CHECK(k.load(l.save()) && k.free && k.url == l.url && k.trialEnds == l.trialEnds); k.free = false; CHECK(k.state(now) == License::Trial && k.state(173800001) == License::Expired);
+        CHECK(l.take(R"({"code":"ABCD-EFGH","status":"active","paidUntil":null,"serverTime":5})", 5) && l.state(1e15) == License::Active && licenseRequest(l, "x", "1").method == "GET" && !l.take("kapot", 5)); }
+    CHECK(groupCode("NL | SPORT") == "NL" && groupCode("|BE| Kids") == "BE" && groupCode("[ALL] Netflix") == "ALL" && groupCode("NEDERLAND HD") == "NL" && groupCode("België") == "BE" && groupCode("NL Sport") == "NL" && groupCode("FINLAND") == "" && groupCode("UFC EVENTS") == "" && groupCode("Films") == "" && groupCode("★ DE ★ Kino") == "DE" && groupCode("4K | x") == "" && groupCode("") == "");
+    { auto f = GroupFilter::parse("nl, be"); CHECK(f.text() == "BE, NL" && f.keep("NL | SPORT") && f.keep("|BE| Kids") && !f.keep("DE | SPORT") && !f.keep("FINLAND") && f.keep("Sport (NL)") && !f.keep("Films") && GroupFilter().keep("x")); f.hide.insert("NL | SPORT"); CHECK(!f.keep("NL | SPORT") && f.country("NL | SPORT") && f.keep("NL | KIDS")); f.want.insert("-"); CHECK(f.keep("Films") && !f.keep("TR | X")); }
     { History x; x.follow("5", 10); x.follow("7", 20); x.setSeen("a", 5); x.setElsewhere("b", 100, 200, 9); x.setPosition("c", 100, 5000, 50); x.setSeen("c", 40); History y; CHECK(y.load(x.save()) && y.followed() == std::vector<std::string>({ "7", "5" }) && y.seen("a") && y.resumeAt("b") == 100 && !y.seen("c")); }
     // subtitles
     auto cues = parseSubtitles("1\r\n00:00:01,500 --> 00:00:03,000\r\n<i>Hallo</i>\r\nwereld\r\n\r\n2\r\n00:01:00.5 --> 00:01:02.000 align:start\r\n{\\an8}Dag\r\n"); CHECK(cues.size() == 2 && cues[0].text == "Hallo\nwereld" && cues[1].from == 60500 && cues[1].text == "Dag");
     CHECK(cueAt(cues, 1500) == &cues[0] && !cueAt(cues, 3000) && !cueAt(cues, 0)); CHECK(parseSubtitles("WEBVTT\n\n00:01.000 --> 00:02.000\nx\n").size() == 1);
     // screens
-    std::string played; double from = -1; App a({ nullptr, [&](const Play& p) { played = p.title; from = p.from; }, nullptr, [] { return 0LL; } });
+    std::string played; double from = -1; App a({ nullptr, [&](const Play& p) { played = p.title; from = p.from; }, nullptr, nullptr, nullptr, [] { return 0LL; } });
     std::string m = "#EXTM3U\n"; for (int g = 0; g < 20; g++) for (int n = 0; n < 25; n++) m += "#EXTINF:-1 group-title=\"Groep " + std::to_string(g) + "\",Zender " + std::to_string(g) + "-" + std::to_string(n) + "\nhttp://s/" + std::to_string(g * 100 + n) + "\n";
     for (int n = 0; n < 12; n++) m += "#EXTINF:-1 group-title=\"Films\",Film " + std::to_string(n) + "\nhttp://s/f" + std::to_string(n) + ".mp4\n";
     for (int n = 1; n < 4; n++) m += "#EXTINF:-1 group-title=\"Series\",MobLand S01E0" + std::to_string(n) + "\nhttp://s/a" + std::to_string(n) + ".mp4\n"; a.setLibrary(parseM3u(m));
@@ -91,7 +99,10 @@ int main() {
     K({ Key::Categories, Key::Down, Key::Right, Key::Ok }); CHECK(a.focusedTitle() == "Zender 4-0"); K({ Key::Down, Key::Down, Key::Down, Key::Down, Key::Down, Key::Right, Key::Up }); CHECK(a.focusedTitle() == "Zender 5-0");
     K({ Key::Back, Key::Left, Key::Left, Key::Ok }); CHECK(a.screen() == App::Movies && a.focusedTitle() == "Film 0"); for (int n = 0; n < 30; n++) a.key(Key::Right); CHECK(a.focusedTitle() == "Film 11"); a.history.setPosition("http://s/f11.mp4", 600, 6000, 5); K({ Key::Ok, Key::Ok }); CHECK(played == "Film 11" && from == 600); K({ Key::Right, Key::Ok }); CHECK(from == 0);
     K({ Key::Back, Key::Up, Key::Back, Key::Right, Key::Ok }); CHECK(a.focusedTitle() == "MobLand"); a.history.setPosition("http://s/a1.mp4", 2690, 2700, 9); K({ Key::Ok, Key::Ok }); CHECK(played == "MobLand"); { Play p; CHECK(a.nextEpisode(p) && p.sub == "S1 E3" && !a.nextEpisode(p)); }
-    a.key(Key::Settings); a.setSettings({ { "Een", "", { { "x", "X", "1" }, { "y", "Y", "2" } } }, { "Twee", "", {} } }); std::string set; a.onSetting = [&](const std::string& id, int) { set = id; a.choose("lang", "Taal", { "nl", "en", "de" }, 1); }; int got = -1; a.onChoice = [&](const std::string&, int i) { got = i; };
+    a.key(Key::Settings); { Section one, two; one.title = "Een"; one.rows = { { "x", "X", "1" }, { "y", "Y", "2" }, { "z", "Z", "3", Setting::Cycle } }; two.title = "Twee"; a.setSettings({ one, two }); } std::string set; a.onSetting = [&](const std::string& id, int) { set = id; a.choose("lang", "Taal", { "nl", "en", "de" }, 1); }; int got = -1; a.onChoice = [&](const std::string&, int i) { got = i; };
+    { Fonts fn; fn.load("assets/fonts"); Canvas cv(1920, 1080, fn); a.draw(cv); CHECK(!a.point(900, 1000) && a.point(900, 380)); a.click(900, 200); CHECK(set == "x"); a.draw(cv); a.click(5, 5); a.draw(cv); int dir = 0; a.onSetting = [&](const std::string& id, int d) { set = id; dir = d; }; a.click(1765, 380); CHECK(set == "z" && dir == 1); K({ Key::Left }); CHECK(dir == -1); K({ Key::Back });
+      std::vector<int> ch; a.onChoice = [&](const std::string&, int i) { ch.push_back(i); }; a.choose("m", "Landen", { "NL", "BE" }, 0, { false, true }); K({ Key::Ok }); CHECK(a.isTicked(0)); K({ Key::Down, Key::Ok }); CHECK(!a.isTicked(1)); K({ Key::Back }); CHECK(ch == std::vector<int>({ 0, 1, -1 }));
+      a.onChoice = [&](const std::string&, int i) { got = i; }; a.onSetting = [&](const std::string& id, int) { set = id; a.choose("lang", "Taal", { "nl", "en", "de" }, 1); }; }
     K({ Key::Right, Key::Down, Key::Ok }); CHECK(set == "y" && a.screen() == App::Options); K({ Key::Down, Key::Ok }); CHECK(got == 2); K({ Key::Back, Key::Back }); CHECK(a.screen() == App::Details);
     std::printf(bad ? "%d checks failed\n" : "all checks passed\n", bad); return bad != 0;
 }

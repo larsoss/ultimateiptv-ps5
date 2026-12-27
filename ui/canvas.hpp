@@ -11,7 +11,8 @@ namespace ui4 {
 struct Color { float r, g, b, a; };
 constexpr Color rgb(uint32_t hex, float a = 1) { return { (hex >> 16 & 255) / 255.f, (hex >> 8 & 255) / 255.f, (hex & 255) / 255.f, a }; }
 struct Rect { float x, y, w, h; };
-struct Image { int w = 0, h = 0; std::vector<uint32_t> px; static std::shared_ptr<Image> decode(const std::string& bytes); };
+struct Image { int w = 0, h = 0; std::vector<uint32_t> px; static std::shared_ptr<Image> decode(const std::string& bytes);
+    static std::shared_ptr<Image> (*other)(const std::string& bytes); };              // for kinds stb does not know (WebP); may be empty
 
 class Fonts {
 public:
@@ -45,6 +46,9 @@ public:
     void line(float x1, float y1, float x2, float y2, float width, Color c);               // round ends
     void triangle(float x1, float y1, float x2, float y2, float x3, float y3, Color c);
     void image(const Image& img, Rect r, float radius, bool cover);
+    /** A wide picture that fades away: round from the top right corner, or (page) from the left. */
+    void backdrop(const Image& img, Rect r, float opacity, bool page);
+    void keep(std::vector<uint32_t>& to) const { to = px; } void put(const std::vector<uint32_t>& from) { px = from; }
     /** Returns the width. maxWidth > 0: shortened with "…". */
     float text(float x, float baseline, std::string_view s, int size, Fonts::Weight w, Color c, float maxWidth = 0);
     float measure(std::string_view s, int size, Fonts::Weight w);

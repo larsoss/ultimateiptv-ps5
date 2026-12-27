@@ -44,14 +44,19 @@ void drawBar(Canvas& c, const Osd& o) {
     c.box({ 0, 0, 1920, 300 }, 0, rgb(0, 0), rgb(0, .88f)); float x = 90;
     if (o.logo) { c.box({ 90, 84, 170, 110 }, 18, rgb(0xFFFFFF, .10f)); c.image(*o.logo, { 104, 96, 142, 86 }, 6, false); x = 290; }
     float y = o.dur > 0 ? 120 : 140;
-    c.text(x, y, o.title, 46, Fonts::ExtraBold, WHITE, 1300); if (!o.sub.empty()) c.text(x, y + 42, o.sub, 25, Fonts::Regular, SOFT, 1300);
+    c.text(x, y, o.title, 46, Fonts::ExtraBold, WHITE, 960); if (!o.sub.empty()) c.text(x, y + 42, o.sub, 25, Fonts::Regular, SOFT, 960);
     c.text(1830 - c.measure(o.clock, 34, Fonts::SemiBold), y - 4, o.clock, 34, Fonts::SemiBold, WHITE);
     if (o.live) { float w = c.measure("LIVE", 22, Fonts::ExtraBold) + 54; Rect r{ 1830 - w, y + 18, w, 38 }; c.box(r, 19, ACCENT); c.box({ r.x + 16, r.y + 14, 10, 10 }, 5, DARK); c.text(r.x + 36, r.y + 27, "LIVE", 22, Fonts::ExtraBold, DARK); }
+    if (!o.tracks.empty()) { Rect r{ 1280, y - 42, 380, 56 }; c.box(r, 28, rgb(0xFFFFFF, .14f)); float w = c.measure(o.tracks, 23, Fonts::SemiBold); c.text(r.x + r.w / 2 - w / 2, r.y + 36, o.tracks, 23, Fonts::SemiBold, WHITE); }
     if (o.dur <= 0) return;
     float f = (float)std::clamp(o.pos / o.dur, 0.0, 1.0); Rect t{ 250, 218, 1420, 12 };
     if (o.paused) { c.box({ 92, 202, 13, 44 }, 4, WHITE); c.box({ 115, 202, 13, 44 }, 4, WHITE); } else c.triangle(92, 202, 92, 246, 130, 224, WHITE);
     std::string a = timeText(o.pos), b = timeText(o.dur); c.text(232 - c.measure(a, 26, Fonts::SemiBold), 234, a, 26, Fonts::SemiBold, WHITE); c.text(1690, 234, b, 26, Fonts::SemiBold, SOFT);
     c.box(t, 6, rgb(0xFFFFFF, .28f)); c.box({ t.x, t.y, std::max(12.f, t.w * f), t.h }, 6, ACCENT); c.box({ t.x + t.w * f - 15, t.y - 9, 30, 30 }, 15, WHITE);
+}
+void drawPointer(Canvas& c) {
+    auto shape = [&](float o, Color k) { c.triangle(6 - o, 6 - o * 2.2f, 6 - o, 44 + o * 2, 20, 33, k); c.triangle(6 - o, 6 - o * 2.2f, 20, 33, 36 + o * 2, 33 + o, k); c.line(19, 32, 26, 48, 6 + o * 2, k); };
+    shape(3, rgb(0x1A0F08)); shape(0, rgb(0xFFFFFF));
 }
 void drawBusy(Canvas& c, const Osd& o) {
     if (o.busy) for (int i = 0; i < 12; i++) { float a = (float)i / 12 * 6.2831853f; int age = (o.spin - i + 24) % 12; c.box({ 450 + std::sin(a) * 42 - 7, 80 - std::cos(a) * 42 - 7, 14, 14 }, 7, rgb(0xFF9A4D, 1.f - age * .075f)); }
@@ -59,7 +64,7 @@ void drawBusy(Canvas& c, const Osd& o) {
     float w = std::min(860.f, c.measure(o.message, 30, Fonts::SemiBold) + 80); Rect r{ 450 - w / 2, 166, w, 70 }; c.box(r, 35, rgb(0x1A1310, .88f)); c.border(r, 35, 2, rgb(0xFFFFFF, .16f)); c.text(r.x + 40, r.y + 45, o.message, 30, Fonts::SemiBold, WHITE, w - 70);
 }
 void drawTracks(Canvas& c, const OsdMenu& m) {
-    constexpr int SHOWN = 13; int n = (int)m.lines.size(), first = std::clamp(m.at - SHOWN / 2, 0, std::max(0, n - SHOWN)), shown = std::min(n, SHOWN);
+    int n = (int)m.lines.size(), first = m.first, shown = std::min(n, OsdMenu::SHOWN);
     Rect p{ 20, 20, 600, 40 + shown * 64.f }; c.box(p, 26, rgb(0x1A1512, .95f)); c.border(p, 26, 2, rgb(0xFFFFFF, .14f));
     for (int i = first; i < first + shown; i++) {
         auto& l = m.lines[i]; float y = p.y + 20 + (i - first) * 64.f; bool f = i == m.at;

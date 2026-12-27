@@ -3,7 +3,7 @@
 The PS5 version of [Ultimate IPTV](https://ultimateiptvapp.com): live TV, movies and series from **your own** playlist
 (M3U or Xtream Codes). The app contains no channels, movies or playlists.
 
-> **Status: 0.3.0, test build.** Live TV, movies and series play, with sound and subtitles. Not yet tried
+> **Status: 0.4.0, test build.** Live TV, movies and series play, with sound and subtitles. Not yet tried
 > on many streams.
 
 ![Main menu](docs/menu.png)
@@ -40,7 +40,7 @@ newer; with an older one the program stops at once) and build its
 [SDL2](https://github.com/ps5-payload-dev/SDL) as a static library, then:
 
 ```sh
-PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk SDL=/path/to/sdl VERSION=0.3.0 platform/ps5/build.sh
+PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk SDL=/path/to/sdl VERSION=0.4.0 platform/ps5/build.sh
 ```
 
 The player needs FFmpeg and mbedTLS: `platform/deps.sh ps5 <sources> <folder>`, then give that folder as `AV` to `build.sh`.

@@ -2,6 +2,7 @@
 #pragma once
 #include "core/http.hpp"
 #include "core/json.hpp"
+#include "core/library.hpp"
 #include <map>
 #include <set>
 #include <string>
@@ -41,6 +42,8 @@ public:
         struct Half { Title title; double percent = 0; int minutes = 0; long long at = 0; };
         std::vector<Half> half;                                                         // paused somewhere else
     };
+    /** Description in the language of the app, main cast with photos, the IMDb rating. No sign-in needed. pictures: only what the header needs. */
+    bool details(const Title& t, const std::string& lang, TitleInfo& d, bool pictures);
     bool watched(Watched& out, int showsWithEpisodes = 25);
 private:
     HttpAnswer call(const std::string& method, const std::string& url, const std::string& body, bool auth);
