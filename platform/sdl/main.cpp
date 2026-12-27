@@ -488,7 +488,7 @@ int main(int, char**) { STEP("main");
     // ---- settings
     static const std::vector<std::string> LANGS = { "nl", "en", "de", "fr", "es", "it", "pt", "pl", "tr", "ar", "ru", "uk", "sv", "da", "no", "fi", "ro", "hu", "cs", "el", "bg", "hr", "sr", "he", "ja", "ko", "zh" };
     static const std::vector<std::string> APP = { "nl", "en", "de", "fr", "es" };
-    std::string setupAddress; License license; std::string deviceId; long long licenseAt = 0, paidAt = 0, noticeSeen = 0, noticeAt = 0; bool askingPaid = false, askingNotice = false; Card noticeCard; auto nowMs = [] { return (long long)std::time(nullptr) * 1000; };
+    std::string setupAddress; License license; std::string deviceId; long long licenseAt = 0, paidAt = 0, noticeSeen = 0, noticeAt = 0; bool toldUpdate = false, askingPaid = false, askingNotice = false; Card noticeCard; auto nowMs = [] { return (long long)std::time(nullptr) * 1000; };
     license.load(readFile(folder() + "/license.json"));
     auto count = [&](size_t n) { std::string s = std::to_string(n); for (int i = (int)s.size() - 3; i > 0; i -= 3) s.insert((size_t)i, account.lang == "en" ? "," : account.lang == "fr" ? " " : "."); return s; };
     auto day = [&](long long ms) { std::time_t t = (std::time_t)(ms / 1000); std::tm l{}; localtime_r(&t, &l); char b[40]; std::snprintf(b, sizeof b, "%02d-%02d-%04d", l.tm_mday, l.tm_mon + 1, l.tm_year + 1900); return std::string(b); };
@@ -531,7 +531,7 @@ int main(int, char**) { STEP("main");
         a.rows = { { "license", L5("Licentie: ", "Licence: ", "Lizenz: ", "Licence : ", "Licencia: ") + licenseText(), license.code.empty() ? L5("Kies dit om opnieuw te controleren", "Choose this to check again", "Auswählen, um erneut zu prüfen", "Choisis ceci pour vérifier", "Elige esto para comprobar") : L5("Activatiecode ", "Activation code ", "Aktivierungscode ", "Code d’activation ", "Código de activación ") + license.code, S::Button } };
         std::string soon = L5("binnenkort", "coming soon", "bald", "bientôt", "próximamente");
         for (auto& x : std::vector<std::pair<std::string, std::string>>{ { L5("Ook voor LG-tv", "Also for LG TVs", "Auch für LG-TVs", "Aussi pour les TV LG", "También para TV LG"), "LG Content Store" }, { L5("Ook voor Windows", "Also for Windows", "Auch für Windows", "Aussi pour Windows", "También para Windows"), "ultimateiptvapp.com" }, { L5("Ook voor Samsung-tv", "Also for Samsung TVs", "Auch für Samsung-TVs", "Aussi pour les TV Samsung", "También para TV Samsung"), soon }, { L5("Ook voor Android", "Also for Android", "Auch für Android", "Aussi pour Android", "También para Android"), soon },
-            { L5("Website en support", "Website and support", "Website und Support", "Site et assistance", "Web y soporte"), "ultimateiptvapp.com" }, { L5("Versie", "Version", "Version", "Version", "Versión"), APP_VERSION } }) a.rows.push_back({ "", x.first, x.second, S::Info });
+            { L5("Website en support", "Website and support", "Website und Support", "Site et assistance", "Web y soporte"), "ultimateiptvapp.com" }, { L5("Versie", "Version", "Version", "Version", "Versión"), laterVersion(license.latest, APP_VERSION) ? APP_VERSION " · " + license.latest + L5(" is beschikbaar", " is available", " ist verfügbar", " est disponible", " está disponible") : std::string(APP_VERSION) } }) a.rows.push_back({ "", x.first, x.second, S::Info });
         app.setSettings(v); };
     auto showLicense = [&] {
         const std::string lang = account.lang; auto st = license.state(nowMs()); Card c; c.on = true; c.code = license.code; c.qr = license.url; std::string buy = license.price6.empty() ? "" : "\n" + L5("6 maanden ", "6 months ", "6 Monate ", "6 mois ", "6 meses ") + euro(license.price6) + L5(", 1 jaar ", ", 1 year ", ", 1 Jahr ", ", 1 an ", ", 1 año ") + euro(license.price12) + L5(" of levenslang ", " or for life ", " oder lebenslang ", " ou à vie ", " o de por vida ") + euro(license.priceLife) + ".";
@@ -550,7 +550,7 @@ int main(int, char**) { STEP("main");
             auto a = phoneWork->web()(paidRequest(l)); bool ok = a.ok() && l.take(a.body, (long long)std::time(nullptr) * 1000);
             later.post([&, l, ok, st] {
                 askingPaid = false; if (!ok || l.code != license.code) return;
-                license.notice = l.notice; if (l.status == license.status && l.paidUntil == license.paidUntil && l.trialEnds == license.trialEnds) return;
+                license.notice = l.notice; license.latest = l.latest; if (l.status == license.status && l.paidUntil == license.paidUntil && l.trialEnds == license.trialEnds) return;
                 bool card = app.showsCard(license.code); license = l; writeFile(folder() + "/license.json", license.save()); seeLicense(); LOG("licence: %s, seen at once", l.status.c_str());
                 if (license.state(nowMs()) == License::Active) { const std::string lang = account.lang; if (card) app.setCard(showLicense()); message = L5("Betaling ontvangen. Bedankt! Deze PS5 is geactiveerd.", "Payment received. Thank you! This PS5 is activated.", "Zahlung erhalten. Danke! Diese PS5 ist aktiviert.", "Paiement reçu. Merci ! Cette PS5 est activée.", "Pago recibido. ¡Gracias! Esta PS5 está activada."); messageUntil = SDL_GetTicks() + 8000; }
                 wake(); }); }); };
@@ -805,6 +805,9 @@ int main(int, char**) { STEP("main");
             app.setLanguage(account.lang); app.setSetup(have && status.empty() ? "" : address, status);
         }
         if (freshNow && !started) { started = true; Play p; if (prefs.startLast && !app.walled() && !prefs.last.empty() && app.screen() == App::Menu && app.openChannel(prefs.last, p)) wanted = p; }
+        if (!toldUpdate && have && !waiting && !watching->on() && !app.walled() && !app.hasLetter() && message.empty() && laterVersion(license.latest, APP_VERSION)) {      // once per start, in the menus
+            const std::string lang = account.lang; toldUpdate = dirty = true; messageUntil = SDL_GetTicks() + 12000; LOG("a new version: %s", license.latest.c_str());
+            message = L5("Er is een nieuwe versie: ", "There is a new version: ", "Es gibt eine neue Version: ", "Une nouvelle version est disponible : ", "Hay una nueva versión: ") + license.latest + L5(". Werk de app bij in je homebrew-store.", ". Update the app in your homebrew store.", ". Aktualisiere die App in deinem Homebrew-Store.", ". Mets l’app à jour dans ton store homebrew.", ". Actualiza la app en tu tienda homebrew."); }
         if (licensed && nowMs() - licenseAt > 6 * 3600000LL) checkLicense();
         if (licensed) { checkPaid(nowMs()); if (askNotice(nowMs())) dirty = true; }
         if (changedFilms) { match(); dirty = true; }

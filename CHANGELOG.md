@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.7 (test build)
+
+- The app tells you when there is a new version: once per start in the menu, and in Settings under About. Updating stays in your own hands.
+
 ## 0.6.6 (test build)
 
 - A picture of its own behind the app on the home screen of the console, made with `tools/make-dds.py`.
