@@ -2,6 +2,7 @@
 #pragma once
 #include "ui/canvas.hpp"
 #include <functional>
+#include <vector>
 
 namespace ui4 {
 struct Osd {
@@ -30,5 +31,5 @@ void overlay(uint32_t* dst, int pitch, bool blueFirst, const uint32_t* px, int x
 void drawBar(Canvas& c, const Osd& o);              // 1920x300
 void drawBusy(Canvas& c, const Osd& o);             // 900x260: circle and message
 void drawTracks(Canvas& c, const OsdMenu& m);       // 640x900
-void drawSubtitle(Canvas& c, const std::string& text);       // 1920x260
+void drawSubtitle(Canvas& c, const std::string& text, int size = 46, bool box = false);       // 1920x340
 }

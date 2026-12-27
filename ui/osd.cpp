@@ -69,17 +69,18 @@ void drawTracks(Canvas& c, const OsdMenu& m) {
         c.text(p.x + 64, y + 42, l.text, 27, l.on ? Fonts::SemiBold : Fonts::Regular, f ? DARK : WHITE, 500);
     }
 }
-void drawSubtitle(Canvas& c, const std::string& text) {
+void drawSubtitle(Canvas& c, const std::string& text, int size, bool box) {
     std::vector<std::string> lines; for (size_t i = 0; i <= text.size();) {
         size_t e = std::min(text.find('\n', i), text.size()); std::string l = trim(text.substr(i, e - i)); i = e + 1;
-        while (c.measure(l, 46, Fonts::SemiBold) > 1600) { size_t cut = l.size(); do cut = l.rfind(' ', cut - 1); while (cut != std::string::npos && cut > 0 && c.measure(l.substr(0, cut), 46, Fonts::SemiBold) > 1600); if (cut == std::string::npos || !cut) break; lines.push_back(l.substr(0, cut)); l = l.substr(cut + 1); }
+        while (c.measure(l, size, Fonts::SemiBold) > 1600) { size_t cut = l.size(); do cut = l.rfind(' ', cut - 1); while (cut != std::string::npos && cut > 0 && c.measure(l.substr(0, cut), size, Fonts::SemiBold) > 1600); if (cut == std::string::npos || !cut) break; lines.push_back(l.substr(0, cut)); l = l.substr(cut + 1); }
         if (!l.empty()) lines.push_back(l);
     }
     if (lines.size() > 4) lines.resize(4);
     for (size_t i = 0; i < lines.size(); i++) {
-        float x = 960 - c.measure(lines[i], 46, Fonts::SemiBold) / 2, y = 236 - (float)(lines.size() - 1 - i) * 60;
-        for (int dy = -3; dy <= 3; dy += 3) for (int dx = -3; dx <= 3; dx += 3) if (dx || dy) c.text(x + dx, y + dy, lines[i], 46, Fonts::SemiBold, rgb(0));
-        c.text(x, y, lines[i], 46, Fonts::SemiBold, rgb(0xFFFFFF));
+        float x = 960 - c.measure(lines[i], size, Fonts::SemiBold) / 2, y = 316 - (float)(lines.size() - 1 - i) * size * 1.3f;
+        if (box) { float w = c.measure(lines[i], size, Fonts::SemiBold); c.box({ x - 18, y - size * .98f, w + 36, size * 1.32f }, 6, rgb(0, .72f)); }
+        for (int dy = -3; dy <= 3; dy += 3) for (int dx = -3; dx <= 3; dx += 3) if (dx || dy) c.text(x + dx, y + dy, lines[i], size, Fonts::SemiBold, rgb(0));
+        c.text(x, y, lines[i], size, Fonts::SemiBold, rgb(0xFFFFFF));
     }
 }
 }

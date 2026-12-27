@@ -1,4 +1,5 @@
 // Host tests: make test
+#include "core/opensubs.hpp"
 #include "core/history.hpp"
 #include "core/json.hpp"
 #include "core/library.hpp"
@@ -49,6 +50,34 @@ int main() {
     h.setPosition("e2", 2690, 2700, 300); h.setPosition("e3", 2690, 2700, 400); CHECK(h.nextEpisode(s) == -1);                      // all seen: gone
     s.episodes.push_back({ "sp", "", "", 0, 1 }); CHECK(h.nextEpisode(s) == -1); s.episodes.push_back({ "n1", "", "", 2, 1 }); CHECK(h.nextEpisode(s) == 4);   // a new season: back
     h.setPosition("zap", 5, 2700, 500); CHECK(h.progress("zap") == 0); History h2; CHECK(h2.load(h.save()) && h2.seen("e3") && h2.lastWatched(s) == 400); CHECK(!h2.load("kapot"));
+    // Trakt
+    CHECK(base64url(sha256("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")) == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"); CHECK(isoTime("2026-12-27T13:00:00.000Z") == 1798376400);
+    auto T = [](const char* s) { Title t = cleanTitle(s); return t.name + "|" + std::to_string(t.year); };
+    CHECK(T("[ALL] The Grim Lover (2026)") == "The Grim Lover|2026" && T("|NL| Dune (2021) 4K") == "Dune|2021" && T("NL - Het Diner") == "Het Diner|0" && T("EN: Heat") == "Heat|0" && T("IT") == "IT|0" && T("X-Men (2000)") == "X-Men|2000" && T("UP - Oben (2009)") == "Oben|2009" && T("M3GAN") == "M3GAN|0");
+    {
+        std::vector<Request> asked; long long clock = 1000; int polls = 0;
+        Trakt tr("cid", [&](const Request& r) {
+            asked.push_back(r); auto has = [&](const char* x) { return r.url.find(x) != std::string::npos; }; HttpAnswer a; a.status = 200;
+            if (has("device/code")) a.body = R"({"device_code":"D","user_code":"AB12","verification_url":"https://trakt.tv/activate","expires_in":600,"interval":5})";
+            else if (has("device/token")) { if (!polls++) a.status = 400; else a.body = R"({"access_token":"A1","refresh_token":"R1","expires_in":7776000,"created_at":1000})"; }
+            else if (has("oauth/token")) a.body = R"({"access_token":"A2","refresh_token":"R2","expires_in":7776000,"created_at":90000000})";
+            else if (has("users/settings")) a.body = R"({"user":{"username":"lars"}})";
+            else if (has("/movies/the-fix-2026")) a.status = 404; else if (has("/search/movie")) a.body = R"([{"movie":{"title":"The Holiday Fix","year":2026,"ids":{"trakt":1}}},{"movie":{"title":"The Fix","year":2026,"ids":{"trakt":2}}}])";
+            else if (has("/shows/")) a.body = has("progress") ? R"({"seasons":[{"number":1,"episodes":[{"number":1,"completed":true},{"number":2,"completed":false}]}]})" : R"({"title":"MobLand","year":2025,"ids":{"trakt":9}})";
+            else if (has("watched/movies")) a.body = R"([{"last_watched_at":"2026-12-01T00:00:00Z","movie":{"title":"Heat","year":1995}}])";
+            else if (has("watched/shows")) a.body = R"([{"last_watched_at":"2026-12-02T00:00:00Z","show":{"title":"MobLand","year":2025,"ids":{"trakt":9}}}])";
+            else if (has("playback")) a.body = R"([{"type":"movie","progress":40.5,"paused_at":"2026-12-03T00:00:00Z","movie":{"title":"Dune","year":2021,"runtime":150}}])";
+            else if (has("scrobble")) a.body = "{}"; else a.status = 500;
+            return a; }, [&] { return clock; });
+        Trakt::Login l; std::string e; CHECK(tr.begin(l, e) && l.code == "AB12" && asked[0].body.find("code_challenge") != std::string::npos && l.verifier.size() == 64);
+        CHECK(tr.poll(l) == Trakt::Wait && tr.poll(l) == Trakt::Linked && tr.user() == "lars"); Trakt again("cid", nullptr, nullptr), other("x", nullptr, nullptr); CHECK(again.load(tr.save()) && again.user() == "lars" && !other.load(tr.save()));
+        CHECK(tr.scrobble(Trakt::Stop, { "The Fix", 2026 }, 91) && asked.back().body.find("{\"trakt\":2}") != std::string::npos); CHECK(tr.scrobble(Trakt::Start, { "MobLand", 2025, 1, 3 }, 2) && asked.back().body.find("\"number\":3") != std::string::npos);
+        Trakt::Watched w; CHECK(tr.watched(w) && w.movies.count("heat|1995") && w.shows[0].episodes.count({ 1, 1 }) && !w.shows[0].episodes.count({ 1, 2 }) && w.half.size() == 1 && w.half[0].minutes == 150);
+        clock = 90000000; tr.scrobble(Trakt::Start, { "The Fix", 2026 }, 1); CHECK(tr.save().find("A2") != std::string::npos); tr.unlink(); CHECK(!tr.linked());
+    }
+    { std::string e; Fetch f = [](const Request& r) { HttpAnswer a; a.status = 200; if (r.method == "POST") a.body = R"({"link":"https://x/y.srt"})"; else if (r.url == "https://x/y.srt") a.body = "1\n00:00:01,000 --> 00:00:02,000\nHoi\n"; else a.body = R"({"data":[{"attributes":{"release":"A","from_trusted":false,"download_count":5,"files":[{"file_id":11}],"feature_details":{"title":"Heat"}}},{"attributes":{"release":"B","from_trusted":true,"files":[{"file_id":12}],"feature_details":{"title":"Heat"}}},{"attributes":{"release":"C","files":[{"file_id":13}],"feature_details":{"title":"Heat Wave"}}}]})"; return a; };
+        auto l = findSubtitles(f, "k", { "Heat", 1995 }, "nl", e); CHECK(l.size() == 2 && l[0].file == 12); CHECK(parseSubtitles(getSubtitle(f, "k", 12, e)).size() == 1); }
+    { History x; x.follow("5", 10); x.follow("7", 20); x.setSeen("a", 5); x.setElsewhere("b", 100, 200, 9); x.setPosition("c", 100, 5000, 50); x.setSeen("c", 40); History y; CHECK(y.load(x.save()) && y.followed() == std::vector<std::string>({ "7", "5" }) && y.seen("a") && y.resumeAt("b") == 100 && !y.seen("c")); }
     // subtitles
     auto cues = parseSubtitles("1\r\n00:00:01,500 --> 00:00:03,000\r\n<i>Hallo</i>\r\nwereld\r\n\r\n2\r\n00:01:00.5 --> 00:01:02.000 align:start\r\n{\\an8}Dag\r\n"); CHECK(cues.size() == 2 && cues[0].text == "Hallo\nwereld" && cues[1].from == 60500 && cues[1].text == "Dag");
     CHECK(cueAt(cues, 1500) == &cues[0] && !cueAt(cues, 3000) && !cueAt(cues, 0)); CHECK(parseSubtitles("WEBVTT\n\n00:01.000 --> 00:02.000\nx\n").size() == 1);
@@ -62,5 +91,7 @@ int main() {
     K({ Key::Categories, Key::Down, Key::Right, Key::Ok }); CHECK(a.focusedTitle() == "Zender 4-0"); K({ Key::Down, Key::Down, Key::Down, Key::Down, Key::Down, Key::Right, Key::Up }); CHECK(a.focusedTitle() == "Zender 5-0");
     K({ Key::Back, Key::Left, Key::Left, Key::Ok }); CHECK(a.screen() == App::Movies && a.focusedTitle() == "Film 0"); for (int n = 0; n < 30; n++) a.key(Key::Right); CHECK(a.focusedTitle() == "Film 11"); a.history.setPosition("http://s/f11.mp4", 600, 6000, 5); K({ Key::Ok, Key::Ok }); CHECK(played == "Film 11" && from == 600); K({ Key::Right, Key::Ok }); CHECK(from == 0);
     K({ Key::Back, Key::Up, Key::Back, Key::Right, Key::Ok }); CHECK(a.focusedTitle() == "MobLand"); a.history.setPosition("http://s/a1.mp4", 2690, 2700, 9); K({ Key::Ok, Key::Ok }); CHECK(played == "MobLand"); { Play p; CHECK(a.nextEpisode(p) && p.sub == "S1 E3" && !a.nextEpisode(p)); }
+    a.key(Key::Settings); a.setSettings({ { "Een", "", { { "x", "X", "1" }, { "y", "Y", "2" } } }, { "Twee", "", {} } }); std::string set; a.onSetting = [&](const std::string& id, int) { set = id; a.choose("lang", "Taal", { "nl", "en", "de" }, 1); }; int got = -1; a.onChoice = [&](const std::string&, int i) { got = i; };
+    K({ Key::Right, Key::Down, Key::Ok }); CHECK(set == "y" && a.screen() == App::Options); K({ Key::Down, Key::Ok }); CHECK(got == 2); K({ Key::Back, Key::Back }); CHECK(a.screen() == App::Details);
     std::printf(bad ? "%d checks failed\n" : "all checks passed\n", bad); return bad != 0;
 }

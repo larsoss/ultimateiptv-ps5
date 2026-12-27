@@ -8,7 +8,7 @@ cd "$(dirname "$0")/../.."
 V="-DAPP_VERSION=\"${VERSION:-dev}\""
 mkdir -p build
 "$PS5_PAYLOAD_SDK/bin/prospero-clang++" -std=c++20 -O2 "$V" -I. -I"$SDL/include/SDL2" -I"$AV/include" -isystem third_party -Wall -Wno-misleading-indentation -Wno-unused-function \
-  core/*.cpp ui/*.cpp media/*.cpp platform/sdl/main.cpp platform/sdl/assets.S -o build/app.elf \
+  core/*.cpp ui/*.cpp media/*.cpp third_party/qrcodegen.cpp platform/sdl/main.cpp platform/sdl/assets.S -o build/app.elf \
   -L"$SDL/lib" -L"$AV/lib" -lSDL2 -lavfilter -lavformat -lavcodec -lswscale -lswresample -lavutil -lmbedtls -lmbedx509 -lmbedcrypto -lSceSystemService -lSceUserService -lScePad -lSceAudioOut -lSceVideoOut -lSceKeyboard -lSceImeDialog -lSceNet
 "$PS5_PAYLOAD_SDK/bin/prospero-strip" build/app.elf
 "$PS5_PAYLOAD_SDK/bin/prospero-clang" -O1 "$V" -Istarter -Wall -Wno-sign-compare starter/*.c starter/assets.S -o build/ultimateiptv.elf \

@@ -37,6 +37,12 @@ long long History::lastWatched(const Series& s) const {
     for (auto& e : s.episodes) { auto m = marks.find(e.id); if (m != marks.end()) at = std::max(at, m->second.at); }
     return at;
 }
+std::vector<std::string> History::followed() const {
+    std::vector<std::pair<long long, std::string>> l; for (auto i = marks.lower_bound("show:"); i != marks.end() && i->first.rfind("show:", 0) == 0; ++i) l.push_back({ i->second.at, i->first.substr(5) });
+    std::sort(l.rbegin(), l.rend()); std::vector<std::string> r; for (auto& x : l) r.push_back(x.second); return r;
+}
+void History::setSeen(const std::string& id, long long at) { auto i = marks.find(id); if (i == marks.end() || (!i->second.seen && i->second.at < at)) marks[id] = { 0, 0, at, true }; }
+void History::setElsewhere(const std::string& id, double pos, double dur, long long at) { auto i = marks.find(id); if (dur > 0 && pos >= 30 && (i == marks.end() || i->second.at < at)) marks[id] = { pos, dur, at, false }; }
 std::string History::save() const {
     std::string o = "{";
     for (auto& [id, m] : marks) {

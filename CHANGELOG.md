@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0 (test build)
+
+- Settings: from the main menu, or with the OPTIONS button. Playlist, language, subtitles, sound, Trakt.
+- Trakt: link with a code or QR picture. What you watch is kept on Trakt; what you saw elsewhere gets a check mark, and movies and
+  series continue where you were.
+- Subtitles: turn on by themselves or not, language, size, dark box. With an own OpenSubtitles.com key the app also finds them online,
+  and they can be moved in time.
+- Series stay under "Continue watching" after a restart of the app.
+- Licence: GPL 3.0 or later.
+
 ## 0.2.0 (test build)
 
 - Plays channels, movies and episodes, with sound. Interlaced channels are made smooth.

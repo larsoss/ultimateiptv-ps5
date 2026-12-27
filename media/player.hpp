@@ -42,5 +42,6 @@ private:
 };
 /** https over FFmpeg; the core gets it as ui4::secureGet. */
 HttpAnswer mediaGet(const std::string& url, size_t maxBytes, int timeoutSec, const std::atomic<bool>* stop);
+HttpAnswer mediaRequest(const Request& r, size_t maxBytes, int timeoutSec, const std::atomic<bool>* stop);       // http and https, with headers
 std::string plainSubtitle(std::string assEvent);                    // the text of an ASS event without its codes
 }

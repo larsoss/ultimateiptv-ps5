@@ -421,12 +421,16 @@ std::string Player::subtitleText() const { if (!now) return ""; std::lock_guard 
 std::vector<std::shared_ptr<SubtitleImage>> Player::subtitleImages() const { if (!now) return {}; std::lock_guard l(now->m); double c = now->clock(); std::vector<std::shared_ptr<SubtitleImage>> o; for (auto& q : now->cues) if (q.from <= c && c < q.to && !q.images.empty()) o = q.images; return o; }
 std::string Player::about() const { if (!now) return ""; std::lock_guard l(now->m); return now->what; }
 
-HttpAnswer mediaGet(const std::string& url, size_t maxBytes, int timeout, const std::atomic<bool>* stop) {
-    HttpAnswer a; AVIOContext* io = nullptr; AVDictionary* o = nullptr; std::string us = std::to_string((long long)timeout * 1000000);
-    av_dict_set(&o, "user_agent", AGENT, 0); av_dict_set(&o, "rw_timeout", us.c_str(), 0);
+HttpAnswer mediaGet(const std::string& url, size_t maxBytes, int timeout, const std::atomic<bool>* stop) { return mediaRequest({ "GET", url, "", {} }, maxBytes, timeout, stop); }
+HttpAnswer mediaRequest(const Request& q, size_t maxBytes, int timeout, const std::atomic<bool>* stop) {
+    HttpAnswer a; AVIOContext* io = nullptr; AVDictionary* o = nullptr; std::string us = std::to_string((long long)timeout * 1000000), head, agent = AGENT;
+    for (auto& h : q.headers) if (h.first == "User-Agent") agent = h.second; else head += h.first + ": " + h.second + "\r\n";
+    av_dict_set(&o, "user_agent", agent.c_str(), 0); av_dict_set(&o, "rw_timeout", us.c_str(), 0); if (!head.empty()) av_dict_set(&o, "headers", head.c_str(), 0);
+    if (!q.body.empty()) { static const char* H = "0123456789abcdef"; std::string hex; for (unsigned char c : q.body) { hex += H[c >> 4]; hex += H[c & 15]; } av_dict_set(&o, "post_data", hex.c_str(), 0); }
+    if (q.method != "GET") av_dict_set(&o, "method", q.method.c_str(), 0);
     AVIOInterruptCB cb{ [](void* p) { return p && *(const std::atomic<bool>*)p ? 1 : 0; }, (void*)stop };
-    int e = avio_open2(&io, url.c_str(), AVIO_FLAG_READ, &cb, &o); av_dict_free(&o);
-    if (e < 0) { a.status = httpStatusOf(e); a.error = a.status ? "the server answered " + std::to_string(a.status) : "no secure connection: " + err(e); return a; }
+    int e = avio_open2(&io, q.url.c_str(), AVIO_FLAG_READ, &cb, &o); av_dict_free(&o);
+    if (e < 0) { a.status = httpStatusOf(e); a.error = a.status ? "the server answered " + std::to_string(a.status) : "no connection: " + err(e); return a; }
     std::vector<unsigned char> b(65536);
     while ((e = avio_read_partial(io, b.data(), (int)b.size())) > 0) { a.body.append((char*)b.data(), (size_t)e); if (a.body.size() > maxBytes) { a.body.clear(); a.error = "too large"; avio_closep(&io); return a; } }
     avio_closep(&io);

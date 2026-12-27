@@ -2,7 +2,7 @@
 CXX ?= clang++
 CXXFLAGS ?= -std=c++20 -O2 -Wall -Wextra -Wno-misleading-indentation -Wno-unused-function -I. -isystem third_party
 OUT = build
-SRC = $(wildcard core/*.cpp ui/*.cpp)
+SRC = $(wildcard core/*.cpp ui/*.cpp) third_party/qrcodegen.cpp
 OBJ = $(SRC:%.cpp=$(OUT)/%.o)
 all: $(OUT)/run-tests $(OUT)/run-snapshot
 $(OUT)/%.o: %.cpp $(wildcard core/*.hpp ui/*.hpp)

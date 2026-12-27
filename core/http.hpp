@@ -4,6 +4,7 @@
 #include <functional>
 #include <string>
 #include <thread>
+#include <vector>
 
 namespace ui4 {
 struct HttpAnswer { int status = 0; std::string body, error; bool ok() const { return status >= 200 && status < 300; } };
@@ -12,6 +13,8 @@ HttpAnswer httpGet(const std::string& url, size_t maxBytes = 256u << 20, int tim
 
 /** Does https; empty: not possible. The program sets it (media/player.cpp has one). */
 extern HttpAnswer (*secureGet)(const std::string& url, size_t maxBytes, int timeoutSec, const std::atomic<bool>* stop);
+
+struct Request { std::string method, url, body; std::vector<std::pair<std::string, std::string>> headers; };
 
 /** One page at a time, for the local network. handler(method, path, body) -> {status, html}. */
 class HttpServer {
