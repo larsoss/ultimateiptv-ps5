@@ -1,8 +1,10 @@
 # Changelog
 
-## 0.1.2 (test build)
+## 0.1.3 (test build)
 
-- Fixed: "starten lukt niet" on firmware 14.42. The starter read the console's code before it was readable.
+- First version that opens on a real PS5 (firmware 14.42): full screen at 1920x1080, with the controller.
+- Fixed: "starten lukt niet". The starter read the console's code before it was readable, and looked for the system library under
+  the wrong number.
 
 ## 0.1.1 (test build)
 

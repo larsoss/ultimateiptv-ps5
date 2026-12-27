@@ -411,6 +411,7 @@ run_until(pid_t pid, intptr_t addr) {
 static pid_t
 bigapp_replace(pid_t pid, uint8_t* elf, const char* progname, int stdio,
 	       const char* cwd, char** envp) {
+  struct reg regs;
   intptr_t libkernel;
   intptr_t eboot;
   uint8_t code[96];
@@ -418,7 +419,14 @@ bigapp_replace(pid_t pid, uint8_t* elf, const char* progname, int stdio,
 
   // Changed for Ultimate IPTV, after elfldr: on firmware 14 libkernel has to make the syscall
   // sys_dynlib_process_needed_and_relocate itself, and main() is at another offset.
-  if(!(libkernel=kernel_dynlib_entry_addr(pid, 1)) || !(eboot=kernel_dynlib_entry_addr(pid, 0))) {
+  if(!(libkernel=kernel_dynlib_entry_addr(pid, 0x2001))) {
+    libkernel = kernel_dynlib_entry_addr(pid, 1);
+  }
+  eboot = kernel_dynlib_entry_addr(pid, 0);
+  if(!pt_getregs(pid, &regs)) {
+    printf("at %lx, libkernel %lx, eboot %lx\n", (unsigned long)regs.r_rip, (unsigned long)libkernel, (unsigned long)eboot);
+  }
+  if(!libkernel || !eboot) {
     puts("kernel_dynlib_entry_addr failed");
     return -1;
   }

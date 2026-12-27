@@ -3,7 +3,7 @@
 The PS5 version of [Ultimate IPTV](https://ultimateiptvapp.com): live TV, movies and series from **your own** playlist
 (M3U or Xtream Codes). The app contains no channels, movies or playlists.
 
-> **Status: 0.1.2, test build.** Screens, controller, and setting up your playlist from a phone. Playing video is the
+> **Status: 0.1.3, test build.** Screens, controller, and setting up your playlist from a phone. Playing video is the
 > next step. Not tested on a console yet.
 
 ![Main menu](docs/menu.png)
@@ -40,7 +40,7 @@ newer; with an older one the program stops at once) and build its
 [SDL2](https://github.com/ps5-payload-dev/SDL) as a static library, then:
 
 ```sh
-PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk SDL=/path/to/sdl VERSION=0.1.2 platform/ps5/build.sh
+PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk SDL=/path/to/sdl VERSION=0.1.3 platform/ps5/build.sh
 ```
 
 Send `build/ultimateiptv.elf` to an ELF loader on the console (port 9021). It makes a tile "Ultimate IPTV" on the home screen
