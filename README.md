@@ -3,8 +3,8 @@
 The PS5 version of [Ultimate IPTV](https://ultimateiptvapp.com): live TV, movies and series from **your own** playlist
 (M3U or Xtream Codes). The app contains no channels, movies or playlists.
 
-> **Status: 0.1.5, test build.** Screens, controller, and setting up your playlist from a phone. Playing video is the
-> next step. Not tested on a console yet.
+> **Status: 0.2.0, test build.** Live TV, movies and series play, with sound and subtitles. Not yet tried
+> on many streams.
 
 ![Main menu](docs/menu.png)
 ![Live TV](docs/live.png)
@@ -21,7 +21,7 @@ Written from scratch in C++20. No code from other IPTV apps is used.
 | `platform/ps5/` | build script for the PS5 |
 | `starter/` | separate program: puts the app on the console, makes the tile and opens the app full screen (GPL, see below) |
 | `platform/host/` | draws every screen to a PNG on a PC |
-| `player/` | *to do:* own player: HLS and MPEG-TS, video, sound, audio tracks and subtitles |
+| `media/` | the player: FFmpeg for reading and decoding, sound, subtitles, keeping picture and sound together |
 | `tests/` | tests, with an invented playlist |
 
 `core/` and `ui/` do not know they run on a PS5: the platform hands over button presses and gets a picture back.
@@ -40,8 +40,10 @@ newer; with an older one the program stops at once) and build its
 [SDL2](https://github.com/ps5-payload-dev/SDL) as a static library, then:
 
 ```sh
-PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk SDL=/path/to/sdl VERSION=0.1.5 platform/ps5/build.sh
+PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk SDL=/path/to/sdl VERSION=0.2.0 platform/ps5/build.sh
 ```
+
+The player needs FFmpeg and mbedTLS: `platform/deps.sh ps5 <sources> <folder>`, then give that folder as `AV` to `build.sh`.
 
 Send `build/ultimateiptv.elf` to an ELF loader on the console (port 9021). It makes a tile "Ultimate IPTV" on the home screen
 and opens the app. After a restart of the console, send it again; the tile stays. Settings are in `/data/ultimateiptv`; the logs are
@@ -50,6 +52,8 @@ at `http://<address of the PS5>:8687/log`. Without a playlist the main menu show
 ## Third-party parts
 
 - SDL2 — zlib licence
+- FFmpeg 7.1 — LGPL 3 or later, built without GPL parts (`platform/deps.sh` has the exact options)
+- mbedTLS 3.6 — Apache 2.0
 - PS5 payload SDK: start-up code and system libraries — GPL 3.0 or later (part of the built program, not of this repository)
 - `stb_truetype`, `stb_image`, `stb_image_write` by Sean Barrett and others — public domain / MIT
 - Inter typeface — SIL Open Font License 1.1 (`assets/fonts/OFL-Inter.txt`)

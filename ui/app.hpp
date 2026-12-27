@@ -7,7 +7,7 @@
 
 namespace ui4 {
 enum class Key { Up, Down, Left, Right, Ok, Back, Categories, PageUp, PageDown };
-struct Play { std::string id, title, url; double from = 0; bool live = false; };
+struct Play { std::string id, title, url; double from = 0; bool live = false; std::string sub, logo; };
 
 class App {
 public:
@@ -24,6 +24,8 @@ public:
     void key(Key k);
     void draw(Canvas& c);
     History history;
+    bool zap(int step, Play& out);                                               // the next or previous channel of this category
+    bool nextEpisode(Play& out);                                                 // after the one that was playing
     enum Screen { Menu, Live, Movies, Shows, Details };
     Screen screen() const { return scr; }
     std::string focusedTitle() const;
@@ -39,6 +41,7 @@ private:
     void pickGroup(int g);
     void openDetails(Tile t, Screen from);
     void playCurrent(bool fromStart);
+    Play livePlay() const; Play episodePlay(bool fromStart) const;
     void drawScreen(Canvas&); void drawMenu(Canvas&); void drawLive(Canvas&); void drawRows(Canvas&); void drawDetails(Canvas&); void drawRail(Canvas&); void drawPicker(Canvas&);
     void background(Canvas&); void clock(Canvas&, float right);
     void poster(Canvas&, const Tile&, Rect, bool focused);

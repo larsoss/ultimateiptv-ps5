@@ -10,6 +10,9 @@ struct HttpAnswer { int status = 0; std::string body, error; bool ok() const { r
 /** timeoutSec: how long the server may be silent; big playlists take a while to make. stop: gives up at once when it becomes true. */
 HttpAnswer httpGet(const std::string& url, size_t maxBytes = 256u << 20, int timeoutSec = 90, const std::atomic<bool>* stop = nullptr);
 
+/** Does https; empty: not possible. The program sets it (media/player.cpp has one). */
+extern HttpAnswer (*secureGet)(const std::string& url, size_t maxBytes, int timeoutSec, const std::atomic<bool>* stop);
+
 /** One page at a time, for the local network. handler(method, path, body) -> {status, html}. */
 class HttpServer {
 public:

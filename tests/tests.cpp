@@ -58,9 +58,9 @@ int main() {
     for (int n = 0; n < 12; n++) m += "#EXTINF:-1 group-title=\"Films\",Film " + std::to_string(n) + "\nhttp://s/f" + std::to_string(n) + ".mp4\n";
     for (int n = 1; n < 4; n++) m += "#EXTINF:-1 group-title=\"Series\",MobLand S01E0" + std::to_string(n) + "\nhttp://s/a" + std::to_string(n) + ".mp4\n"; a.setLibrary(parseM3u(m));
     auto K = [&](std::initializer_list<Key> ks) { for (Key k : ks) a.key(k); };
-    K({ Key::Right, Key::Right, Key::Right, Key::Ok }); CHECK(a.screen() == App::Live); K({ Key::Right, Key::Down, Key::Ok }); CHECK(played == "Zender 0-7");
+    K({ Key::Right, Key::Right, Key::Right, Key::Ok }); CHECK(a.screen() == App::Live); K({ Key::Right, Key::Down, Key::Ok }); CHECK(played == "Zender 0-7"); { Play p; CHECK(a.zap(1, p) && p.title == "Zender 0-8" && a.zap(-9, p) && p.title == "Zender 0-24" && a.zap(8, p) && p.title == "Zender 0-7" && p.sub == "Groep 0"); }
     K({ Key::Categories, Key::Down, Key::Right, Key::Ok }); CHECK(a.focusedTitle() == "Zender 4-0"); K({ Key::Down, Key::Down, Key::Down, Key::Down, Key::Down, Key::Right, Key::Up }); CHECK(a.focusedTitle() == "Zender 5-0");
     K({ Key::Back, Key::Left, Key::Left, Key::Ok }); CHECK(a.screen() == App::Movies && a.focusedTitle() == "Film 0"); for (int n = 0; n < 30; n++) a.key(Key::Right); CHECK(a.focusedTitle() == "Film 11"); a.history.setPosition("http://s/f11.mp4", 600, 6000, 5); K({ Key::Ok, Key::Ok }); CHECK(played == "Film 11" && from == 600); K({ Key::Right, Key::Ok }); CHECK(from == 0);
-    K({ Key::Back, Key::Up, Key::Back, Key::Right, Key::Ok }); CHECK(a.focusedTitle() == "MobLand"); a.history.setPosition("http://s/a1.mp4", 2690, 2700, 9); K({ Key::Ok, Key::Ok }); CHECK(played == "MobLand · S1 E2");
+    K({ Key::Back, Key::Up, Key::Back, Key::Right, Key::Ok }); CHECK(a.focusedTitle() == "MobLand"); a.history.setPosition("http://s/a1.mp4", 2690, 2700, 9); K({ Key::Ok, Key::Ok }); CHECK(played == "MobLand"); { Play p; CHECK(a.nextEpisode(p) && p.sub == "S1 E3" && !a.nextEpisode(p)); }
     std::printf(bad ? "%d checks failed\n" : "all checks passed\n", bad); return bad != 0;
 }

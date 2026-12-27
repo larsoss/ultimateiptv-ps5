@@ -60,11 +60,12 @@ bool dechunk(const std::string& in, std::string& out) {
     }
 }
 }
+HttpAnswer (*secureGet)(const std::string&, size_t, int, const std::atomic<bool>*) = nullptr;
 HttpAnswer httpGet(const std::string& address, size_t maxBytes, int timeout, const std::atomic<bool>* stop) {
     std::string url = trim(address); HttpAnswer a;
     for (int hop = 0; hop < 6; hop++) {
         a = HttpAnswer();
-        if (lower(url.substr(0, 8)) == "https://") { a.error = "https is not possible yet"; return a; }
+        if (lower(url.substr(0, 8)) == "https://") { if (secureGet) return secureGet(url, maxBytes, timeout, stop); a.error = "https is not possible yet"; return a; }
         if (lower(url.substr(0, 7)) != "http://") { a.error = "not an http address"; return a; }
         size_t slash = url.find_first_of("/?", 7);
         std::string where = url.substr(7, (slash == std::string::npos ? url.size() : slash) - 7), path = slash == std::string::npos ? "/" : url.substr(slash, url.find('#', slash) - slash);

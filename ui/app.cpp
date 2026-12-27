@@ -69,10 +69,20 @@ void App::openDetails(Tile x, Screen from) {
         episode = std::max(0, history.nextEpisode(s));
     }
 }
+Play App::livePlay() const { auto& c = lib.live[inGroup[group][chan]]; return { c.url, c.name, c.url, 0, true, groups[group].empty() ? t("other") : groups[group], c.logo }; }
+Play App::episodePlay(bool start) const { auto& s = lib.series[cur.series]; auto& e = s.episodes[episode]; return { e.id, s.title, e.url, start ? 0 : history.resumeAt(e.id), false, "S" + std::to_string(e.season) + " E" + std::to_string(e.number) + (e.title.empty() || e.title.find(s.title) != std::string::npos ? "" : " · " + e.title), "" }; }
 void App::playCurrent(bool start) {
     if (!svc.play) return;
-    if (cur.movie >= 0) { auto& m = lib.movies[cur.movie]; svc.play({ m.id, m.title, m.url, start ? 0 : history.resumeAt(m.id), false }); }
-    else if (cur.series >= 0 && episode < (int)lib.series[cur.series].episodes.size()) { auto& s = lib.series[cur.series]; auto& e = s.episodes[episode]; svc.play({ e.id, s.title + " · S" + std::to_string(e.season) + " E" + std::to_string(e.number), e.url, start ? 0 : history.resumeAt(e.id), false }); }
+    if (cur.movie >= 0) { auto& m = lib.movies[cur.movie]; svc.play({ m.id, m.title, m.url, start ? 0 : history.resumeAt(m.id), false, m.year ? std::to_string(m.year) : "", "" }); }
+    else if (cur.series >= 0 && episode < (int)lib.series[cur.series].episodes.size()) svc.play(episodePlay(start));
+}
+bool App::zap(int step, Play& out) {
+    if (scr != Live || groups.empty() || inGroup[group].empty()) return false;
+    int n = (int)inGroup[group].size(); chan = ((chan + step) % n + n) % n; chanRow = std::clamp(chanRow, chan / COLS - ROWS + 1, chan / COLS); out = livePlay(); return true;
+}
+bool App::nextEpisode(Play& out) {
+    if (scr != Details || cur.series < 0 || episode + 1 >= (int)lib.series[cur.series].episodes.size()) return false;
+    episode++; out = episodePlay(false); return true;
 }
 
 void App::key(Key k) {
@@ -100,7 +110,7 @@ void App::key(Key k) {
                 else if (dy > 0) { picking = true; pick = group; }
                 return;
             }
-            if (k == Key::Ok) { auto& c = lib.live[list[chan]]; if (svc.play) svc.play({ c.url, c.name, c.url, 0, true }); }
+            if (k == Key::Ok) { if (svc.play) svc.play(livePlay()); }
             else if (dx) chan = std::clamp(chan + dx, 0, n - 1);
             else if (dy > 0 && chan / COLS == (n - 1) / COLS) onGroups = true;
             else if (dy) chan = std::clamp(chan + dy * COLS, chan % COLS, n - 1);

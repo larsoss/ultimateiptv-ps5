@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0 (test build)
+
+- Plays channels, movies and episodes, with sound. Interlaced channels are made smooth.
+- Live TV: up and down (or L1 and R1) for another channel. A lost connection comes back by itself.
+- Movies and series: pause, 10 seconds back and on (faster while held), 5 minutes with L1 and R1, a bar with the time, continue where
+  you were, and the next episode by itself.
+- Triangle: choose the sound and the subtitles that are in the stream. The app remembers the language.
+- https links work.
+
 ## 0.1.5 (test build)
 
 - Tries a part of the playlist again when the server refuses it for a moment (movies and series stayed empty).
