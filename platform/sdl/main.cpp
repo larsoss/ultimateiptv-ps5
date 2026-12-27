@@ -22,6 +22,7 @@
 #include <ctime>
 #include <deque>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <mutex>
 #include <optional>
@@ -50,6 +51,25 @@ static std::string readFile(const std::string& p) { std::ifstream f(p, std::ios:
 static bool writeFile(const std::string& p, const std::string& d) {          // never leaves half a file behind
     { std::ofstream f(p + ".new", std::ios::binary); f << d; if (!f.flush()) return false; }
     return std::rename((p + ".new").c_str(), p.c_str()) == 0;
+}
+
+/**
+ * A list of the provider, kept on the console for a day: fetching everything at every start is slow, and some providers refuse after a few
+ * times. A slot holds one answer; the first line says of which address (as a number, never the address itself) and when. When the provider
+ * does not give a new one, the old one is still good.
+ */
+static HttpAnswer kept(const std::string& url, const std::string& slot, char begin, bool anew, const std::function<HttpAnswer()>& fetch) {
+    const std::string at = folder() + "/kept-" + slot; const unsigned long long id = std::hash<std::string>{}(url); const long long now = std::time(nullptr);
+    unsigned long long whose = 0; long long when = 0; if (FILE* f = std::fopen(at.c_str(), "rb")) { if (std::fscanf(f, "%llu %lld", &whose, &when) != 2) whose = when = 0; std::fclose(f); }
+    auto old = [&](const char* why) { HttpAnswer r; r.body = readFile(at); size_t n = r.body.find('\n'); r.body.erase(0, n == std::string::npos ? r.body.size() : n + 1); if (!r.body.empty() && r.body[0] == begin) r.status = 200; LOG("%s: kept, %zu bytes%s", slot.c_str(), r.body.size(), why); return r; };
+    const bool mine = whose == id && when > 0;
+    if (mine && !anew && now >= when && now - when < 86400) if (auto r = old(""); r.ok()) return r;
+    HttpAnswer r = fetch();
+    if (r.ok() && r.body.size() > 2 && r.body[0] == begin) {
+        bool ok = false; { std::ofstream f(at + ".new", std::ios::binary); f << id << ' ' << now << '\n'; f.write(r.body.data(), (std::streamsize)r.body.size()); ok = (bool)f.flush(); }
+        if (!ok || std::rename((at + ".new").c_str(), at.c_str())) { std::remove((at + ".new").c_str()); LOG("%s: could not be kept", slot.c_str()); }
+    } else if (!r.ok() && mine) if (auto o = old(", the provider gave nothing new"); o.ok()) return o;
+    return r;
 }
 
 /** Work for the main thread, from another thread. */
@@ -368,7 +388,7 @@ int main(int, char**) { STEP("main");
     std::thread loader;
     Pictures pictures(WAKE);
     std::string message; Uint32 messageUntil = 0;
-    bool reload = true; std::string epgAt; std::set<std::string> epgIds; std::unique_ptr<Xtream> xtream; std::optional<Play> wanted;
+    bool reload = true, renew = false; std::string epgAt; std::set<std::string> epgIds; std::unique_ptr<Xtream> xtream; std::optional<Play> wanted;
     Prefs prefs; prefs.load(); Later later; later.wake = wake; std::unique_ptr<Index> index, nextIndex;
     // Trakt lives on its own thread; the screens only see these
     bool traktLinked = false; std::string traktUser; Trakt::Watched seenThere; std::atomic<int> linking{ 0 };
@@ -405,7 +425,7 @@ int main(int, char**) { STEP("main");
         std::vector<std::pair<int, Series>> todo; auto& all = app.library().series; for (int i : which) if (i >= 0 && !all[i].loaded) todo.push_back({ i, all[i] });
         if (todo.empty() || !viaApi.xtream()) return;
         web->post([&, todo, a = viaApi, mine = job]() mutable {
-            Xtream x(a.server, a.user, a.pass, [&](const std::string& u, bool& ok) { auto r = httpGet(u, 32u << 20, 15, &web->stop); ok = r.ok(); return r.body; }); int n = 0;
+            Xtream x(a.server, a.user, a.pass, [&](const std::string& u, bool& ok) { auto r = kept(u, "series" + std::to_string(std::hash<std::string>{}(u) % 48), '{', false, [&] { return httpGet(u, 32u << 20, 15, &web->stop); }); ok = r.ok(); return r.body; }); int n = 0;
             for (auto& [i, s] : todo) { std::string e; if (web->stop) return; if (x.loadEpisodes(s, e)) n++; }
             LOG("series to continue: %d of %zu", n, todo.size());
             later.post([&, todo, mine] { std::lock_guard l(m); auto& all = app.library().series; if (mine != job) return; for (auto& [i, s] : todo) if (i < (int)all.size() && all[i].id == s.id && s.loaded) { all[i].episodes = s.episodes; all[i].loaded = true; markShow(all[i]); } app.refresh(); });
@@ -581,7 +601,7 @@ int main(int, char**) { STEP("main");
         pinDone(id); };
     app.onSetting = [&](const std::string& id, int dir) {
         const std::string lang = account.lang; int step = dir < 0 ? -1 : 1;
-        if (id == "reload") { std::lock_guard l(m); reload = true; message = L5("Je lijst wordt opnieuw geladen", "Loading your playlist again", "Playlist wird neu geladen", "Rechargement de la liste", "Cargando la lista de nuevo"); messageUntil = SDL_GetTicks() + 3000; }
+        if (id == "reload") { std::lock_guard l(m); reload = renew = true; message = L5("Je lijst wordt opnieuw geladen", "Loading your playlist again", "Playlist wird neu geladen", "Rechargement de la liste", "Cargando la lista de nuevo"); messageUntil = SDL_GetTicks() + 3000; }
         else if (id == "list") phone(L5("Vul daar de link van je M3U-lijst in, of je Xtream-gegevens. Je telefoon moet op hetzelfde netwerk zitten.", "Enter the link of your M3U playlist there, or your Xtream account. Your phone has to be on the same network.", "Dort den Link deiner M3U-Playlist oder deine Xtream-Daten eingeben. Das Handy muss im selben Netzwerk sein.", "Saisis-y le lien de ta liste M3U ou ton compte Xtream. Le téléphone doit être sur le même réseau.", "Escribe ahí el enlace de tu lista M3U o tu cuenta Xtream. El móvil debe estar en la misma red."));
         else if (id == "oskey") phone(L5("Vul daar je sleutel van OpenSubtitles.com in. Je telefoon moet op hetzelfde netwerk zitten.", "Enter your OpenSubtitles.com key there. Your phone has to be on the same network.", "Dort deinen Schlüssel von OpenSubtitles.com eingeben.", "Saisis-y ta clé OpenSubtitles.com.", "Escribe ahí tu clave de OpenSubtitles.com."));
         else if (id == "livefrom" || id == "filmfrom") pickCountries(id == "livefrom"); else if (id == "livegroups" || id == "filmgroups") pickGroups(id == "livegroups");
@@ -612,24 +632,29 @@ int main(int, char**) { STEP("main");
 
     auto load = [&] {                                                         // on its own thread: the screens keep working
         giveUp = true; if (loader.joinable()) loader.join(); giveUp = false;
-        Account a; int mine; { std::lock_guard l(m); a = account; mine = ++job; loadingFilms = false; films.reset(); status = a.empty() ? "" : a.lang == "nl" ? "Je lijst wordt geladen…" : "Loading your playlist…"; }
+        Account a; int mine; bool anew; { std::lock_guard l(m); anew = std::exchange(renew, false); a = account; mine = ++job; loadingFilms = false; films.reset(); status = a.empty() ? "" : a.lang == "nl" ? "Je lijst wordt geladen…" : "Loading your playlist…"; }
         if (a.empty()) return;
-        loader = std::thread([&, a, mine] {
+        loader = std::thread([&, a, mine, anew] {
             auto lib = std::make_unique<Library>(); std::string error; Uint32 t = SDL_GetTicks();
-            Account x = a; bool link = !a.xtream() && xtreamLink(a.url, x.server, x.user, x.pass), api = false;
+            Account x = a; bool link = !a.xtream() && xtreamLink(a.url, x.server, x.user, x.pass), api = false; int refused = 0;
+            auto ask = [&](const std::string& u, const std::string& what) {
+                for (int again = 0;; again++) {                                                              // some servers fail now and then; a refusal is an answer
+                    Uint32 from = SDL_GetTicks(); auto r = httpGet(u, 256u << 20, 90, &giveUp);
+                    LOG("%s: %d, %zu bytes in %u ms %s", what.c_str(), r.status, r.body.size(), SDL_GetTicks() - from, r.error.c_str());
+                    if (r.status >= 400 && r.status < 500 && r.status != 404) { refused = r.status; return r; }
+                    if (r.ok() || again == 2 || giveUp) return r;
+                    for (int i = 0; i < 10 * (again + 1) && !giveUp; i++) SDL_Delay(200);
+                } };
             Xtream server(x.server, x.user, x.pass, [&](const std::string& u, bool& ok) {
                 std::string what = u.substr(std::min(u.size(), u.rfind("&action=") + 8));                  // never the account
-                for (int again = 0;; again++) {                                                              // some servers refuse now and then
-                    Uint32 from = SDL_GetTicks(); auto r = httpGet(u, 256u << 20, 90, &giveUp); ok = r.ok();
-                    LOG("%s: %d, %zu bytes in %u ms %s", what.c_str(), r.status, r.body.size(), SDL_GetTicks() - from, r.error.c_str());
-                    if (ok || again == 2 || giveUp) return r.body;
-                    for (int i = 0; i < 10 * (again + 1) && !giveUp; i++) SDL_Delay(200);
-                } });
+                auto r = kept(u, what, '[', anew, [&] { return ask(u, what); }); ok = r.ok(); return r.body; });
             if (x.xtream()) { api = server.loadLive(*lib, error); if (api && link && lib->live.empty()) api = false; }
-            if (!api && link) { LOG("the API did not answer, reading the playlist: %s", error.c_str()); error.clear(); *lib = Library(); }
-            if (!api && !a.xtream()) { auto r = httpGet(a.url, 256u << 20, 90, &giveUp); if (r.ok()) { *lib = parseM3u(r.body); if (lib->live.empty() && lib->movies.empty() && lib->series.empty()) error = "no channels in this list"; } else error = r.error; }
+            if (!api && link && !refused) { LOG("the API did not answer, reading the playlist: %s", error.c_str()); error.clear(); *lib = Library(); }
+            if (!api && !a.xtream() && !refused) { auto r = kept(a.url, "playlist", '#', anew, [&] { return ask(a.url, "playlist"); }); if (r.ok()) { *lib = parseM3u(r.body); if (lib->live.empty() && lib->movies.empty() && lib->series.empty()) error = "no channels in this list"; } else error = r.error; }
+            const std::string lang = a.lang, no = std::to_string(refused); std::string sorry = L5("Je lijst laden lukt niet: ", "Your playlist did not load: ", "Deine Playlist lädt nicht: ", "Ta liste ne se charge pas : ", "Tu lista no se carga: ") + error;
+            if (!api && refused) { error = "refused with " + no; sorry = L5("Je provider weigert de lijst (%). Probeer het later opnieuw of controleer je link.", "Your provider refuses the playlist (%). Try again later or check your link.", "Dein Anbieter verweigert die Playlist (%). Später erneut versuchen oder Link prüfen.", "Ton fournisseur refuse la liste (%). Réessaie plus tard ou vérifie le lien.", "Tu proveedor rechaza la lista (%). Inténtalo más tarde o revisa el enlace."); sorry.replace(sorry.find('%'), 1, no); }
             LOG("list: %zu channels, %zu movies, %zu series in %u ms %s", lib->live.size(), lib->movies.size(), lib->series.size(), SDL_GetTicks() - t, error.c_str());
-            { std::lock_guard l(m); if (mine != job) return; status = error.empty() ? "" : (a.lang == "nl" ? "Je lijst laden lukt niet: " : "Your playlist did not load: ") + error; if (error.empty()) { nextIndex = api ? nullptr : indexOf(*lib); epgAt = lib->epgUrl; epgIds.clear(); if (!api) for (auto& c : lib->live) if (!c.epgId.empty()) epgIds.insert(lower(c.epgId)); fresh = std::move(lib); viaApi = api ? x : Account(); loadingFilms = api; } }
+            { std::lock_guard l(m); if (mine != job) return; status = error.empty() ? "" : sorry; if (error.empty()) { nextIndex = api ? nullptr : indexOf(*lib); epgAt = lib->epgUrl; epgIds.clear(); if (!api) for (auto& c : lib->live) if (!c.epgId.empty()) epgIds.insert(lower(c.epgId)); fresh = std::move(lib); viaApi = api ? x : Account(); loadingFilms = api; } }
             wake();
             if (!api) {                                                                                          // a playlist with a guide of its own
                 std::string g; std::set<std::string> ids; { std::lock_guard l(m); if (mine != job || !fresh) { if (mine != job) return; } g = epgAt; ids = epgIds; } if (g.empty() || ids.empty()) return;

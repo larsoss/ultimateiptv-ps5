@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.1 (test build)
+
+- The playlist is kept on the console for a day. The app starts much faster, and does not ask your provider for everything at every start;
+  some providers refuse that after a few times. "Load the playlist again" in the settings still fetches everything anew.
+- When the provider refuses or does not answer, the kept playlist is used. Without one, the app says that the provider refuses, and it no
+  longer tries again and again.
+
 ## 0.6.0 (test build)
 
 - A real app for the PS5: a folder with a tile of its own under Media, for `/data/homebrew` and the homebrew stores. No payload needed.
