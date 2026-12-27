@@ -701,12 +701,13 @@ int main(int, char**) { STEP("main");
         relay.busy = true; relay.next = now + 3000; Account a = account; const std::string site = "https://ultimateiptvapp.com/api/v1/setup";
         phoneWork->post([&, a, site, p = relay.page]() mutable {
             std::vector<PhoneAnswer> got; bool fresh = false;
-            if (p.id.empty()) { auto r = phoneWork->web()({ "POST", site, phoneRequest(a.lang, a.xtream() ? a.server : a.url, a.user, a.xtream(), !a.pass.empty(), !a.osKey.empty()), { { "Content-Type", "application/json" } } }); fresh = r.ok() && phonePage(r.body, p); LOG("setup over the website: %s", fresh ? "ready" : r.error.empty() ? std::to_string(r.status).c_str() : r.error.c_str()); }
-            else { auto r = phoneWork->web()({ "GET", site + "/" + p.id + "?k=" + p.secret, "", {} }); if (r.ok()) got = phoneAnswers(r.body); else if (r.status >= 400 && r.status < 500) p = {}; }
+            if (p.id.empty()) { auto r = phoneWork->web()({ "POST", site, phoneRequest(a.lang, !a.empty(), !a.osKey.empty()), { { "Content-Type", "application/json" } } }); fresh = r.ok() && phonePage(r.body, p); LOG("setup over the website: %s", fresh ? "ready" : r.error.empty() ? std::to_string(r.status).c_str() : r.error.c_str()); }
+            else { auto r = phoneWork->web()({ "GET", site + "/" + p.id + "?k=" + p.secret, "", {} }); if (r.ok()) got = phoneAnswers(r.body); if (!got.empty()) { phoneWork->web()({ "DELETE", site + "/" + p.id + "?k=" + p.secret, "", {} }); p = {}; }      // nothing of it stays on the website
+                else if (r.status >= 400 && r.status < 500) p = {}; }
             later.post([&, p, got, fresh] {
                 relay.busy = false; bool other = p.id != relay.page.id; relay.page = p; if (other) { std::lock_guard l(m); address = p.url; wake(); } if (fresh) relay.next = SDL_GetTicks() + 3000;
                 for (auto& x : got) {
-                    { std::lock_guard l(m); Account n = account; if (!x.osKey.empty()) n.osKey = x.osKey; n.url = x.xtream ? "" : x.url; n.server = x.xtream ? x.url : ""; n.user = x.xtream ? x.user : ""; n.pass = x.xtream ? x.keepPass ? account.pass : x.pass : ""; account = n; saveAccount(n); reload = true; }
+                    { std::lock_guard l(m); Account n = account; if (!x.osKey.empty()) n.osKey = x.osKey; if (!x.same) { n.url = x.xtream ? "" : x.url; n.server = x.xtream ? x.url : ""; n.user = x.xtream ? x.user : ""; n.pass = x.xtream ? x.pass : ""; reload = true; } account = n; saveAccount(n); }
                     std::set<std::string> want; std::string w; for (char c : x.groups + ",") if (c == ',' || c == ';' || c == ' ') { if (w.size() >= 2 && w.size() <= 3) want.insert(w); w.clear(); } else w += (char)std::toupper((unsigned char)c);
                     if (!want.empty()) { prefs.live.want = prefs.films.want = want; prefs.save(); applyFilter(); }
                     const std::string lang = account.lang; message = L5("Ontvangen van je telefoon", "Received from your phone", "Vom Handy empfangen", "Reçu de ton téléphone", "Recibido del móvil"); messageUntil = SDL_GetTicks() + 5000; wake(); LOG("setup: received from the phone"); } }); }); };

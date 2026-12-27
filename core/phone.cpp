@@ -3,15 +3,22 @@
 #include "core/text.hpp"
 namespace ui4 {
 #include "core/phone-labels.inc"
-std::string phoneRequest(const std::string& lang, const std::string& url, const std::string& user, bool xtream, bool hasPass, bool hasKey) {
-    std::string labels = PHONE_LABELS[0].json; for (auto& l : PHONE_LABELS) if (lang == l.lang) labels = l.json;
-    auto b = [](bool x) { return x ? "true" : "false"; };
-    return "{\"labels\":" + labels + ",\"prefill\":{\"type\":\"" + (xtream ? "xtream" : "m3u") + "\",\"url\":" + Json::quote(url) + ",\"user\":" + Json::quote(user) + ",\"hasPass\":" + b(hasPass) + ",\"hasOsKey\":" + b(hasKey) + "},\"settings\":[]}";
+// What the page shows instead of the playlist that is already there: a link often has the password in it, and who sees the QR code sees the page.
+static const struct { const char *lang, *same, *link; } KEPT[] = {
+    { "en", "https://unchanged", "M3U link — a playlist is set already; replace this only to use another one" },
+    { "nl", "https://ongewijzigd", "M3U-link — er is al een lijst ingesteld; vervang dit alleen voor een andere" },
+    { "de", "https://unveraendert", "M3U-Link — es ist schon eine Playlist eingestellt; nur für eine andere ersetzen" },
+    { "fr", "https://inchange", "Lien M3U — une liste est déjà configurée ; remplacez ceci seulement pour une autre" },
+    { "es", "https://sin-cambios", "Enlace M3U — ya hay una lista; cambia esto solo para usar otra" } };
+std::string phoneRequest(const std::string& lang, bool hasList, bool hasKey) {
+    std::string labels = PHONE_LABELS[0].json, url; for (auto& l : PHONE_LABELS) if (lang == l.lang) labels = l.json;
+    if (hasList) { auto k = KEPT[0]; for (auto& x : KEPT) if (lang == x.lang) k = x; url = k.same; const std::string at = "\"url\": \""; size_t b = labels.find(at) + at.size(); labels.replace(b, labels.find('"', b) - b, k.link); }
+    return "{\"labels\":" + labels + ",\"prefill\":{\"type\":\"m3u\",\"url\":" + Json::quote(url) + ",\"hasOsKey\":" + (hasKey ? "true" : "false") + "},\"settings\":[]}";
 }
 bool phonePage(const std::string& a, PhonePage& p) { Json j; if (!Json::parse(a, j)) return false; p = { j.str("id"), j.str("secret"), j.str("url") }; return !p.id.empty() && !p.secret.empty() && p.url.rfind("https://", 0) == 0; }
 std::vector<PhoneAnswer> phoneAnswers(const std::string& a) {
     std::vector<PhoneAnswer> l; Json j; if (!Json::parse(a, j)) return l;
-    for (auto& x : j["items"].items) { PhoneAnswer p; p.url = trim(x.str("url")); if (p.url.empty()) continue; p.xtream = x.str("type") == "xtream"; p.user = x.str("user"); p.pass = x.str("pass"); p.groups = x.str("groups"); p.osKey = x["sub"].str("key"); p.keepPass = x["keepPass"].text == "true"; l.push_back(p); }
+    for (auto& x : j["items"].items) { PhoneAnswer p; p.url = trim(x.str("url")); if (p.url.empty()) continue; for (auto& k : KEPT) if (p.url == k.same) p.same = true; p.xtream = x.str("type") == "xtream"; p.user = x.str("user"); p.pass = x.str("pass"); p.groups = x.str("groups"); p.osKey = x["sub"].str("key"); l.push_back(p); }
     return l;
 }
 }

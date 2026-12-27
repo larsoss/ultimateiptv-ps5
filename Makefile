@@ -5,7 +5,7 @@ OUT = build
 SRC = $(wildcard core/*.cpp ui/*.cpp) third_party/qrcodegen.cpp
 OBJ = $(SRC:%.cpp=$(OUT)/%.o)
 all: $(OUT)/run-tests $(OUT)/run-snapshot
-$(OUT)/%.o: %.cpp $(wildcard core/*.hpp ui/*.hpp)
+$(OUT)/%.o: %.cpp $(wildcard core/*.hpp core/*.inc ui/*.hpp ui/*.inc)
 	@mkdir -p $(@D)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 $(OUT)/run-tests: $(OBJ) $(OUT)/tests/tests.o

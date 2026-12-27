@@ -5,8 +5,9 @@
 #include <vector>
 namespace ui4 {
 struct PhonePage { std::string id, secret, url; };
-struct PhoneAnswer { std::string url, user, pass, groups, osKey; bool xtream = false, keepPass = false; };
-std::string phoneRequest(const std::string& lang, const std::string& url, const std::string& user, bool xtream, bool hasPass, bool hasKey);     // body for POST …/api/v1/setup; without the password
+struct PhoneAnswer { std::string url, user, pass, groups, osKey; bool xtream = false, same = false;     // same: the playlist stays as it is
+    };
+std::string phoneRequest(const std::string& lang, bool hasList, bool hasKey);     // body for POST …/api/v1/setup; never the playlist itself
 bool phonePage(const std::string& answer, PhonePage& p);
 std::vector<PhoneAnswer> phoneAnswers(const std::string& answer);
 }

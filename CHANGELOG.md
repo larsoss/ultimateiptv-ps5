@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.3 (test build)
+
+- Setting up with a phone: the page no longer shows the playlist that is already set, only that there is one. A link often has the password
+  in it. After use the page is removed from the website at once, and the app shows a new QR code.
+
 ## 0.6.2 (test build)
 
 - The licence stays with the console when the app is removed and installed again. In 0.6.0 and 0.6.1 a new installation got a new code.
