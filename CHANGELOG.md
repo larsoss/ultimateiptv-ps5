@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0 (test build)
+
+- A real app for the PS5: a folder with a tile of its own under Media, for `/data/homebrew` and the homebrew stores. No payload needed.
+- Setting up with a phone over ultimateiptvapp.com, by scanning the QR code. The phone does not have to be on the same network.
+- TV guide: choose the category, with the button at the top, triangle, or up from the first channel.
+- Fixed: the clock was wrong by the time zone.
+
 ## 0.5.1 (test build)
 
 - Names of channels and groups are readable: raised letters such as ᴴᴰ and ᴿᴬᵂ, signs such as ● ✦ ★, and Turkish, Polish, Greek and

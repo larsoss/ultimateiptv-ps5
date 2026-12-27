@@ -108,11 +108,12 @@ bool App::playing(const std::string& url, Program& now, Program& next) const {
     for (auto& p : *l) if (p.start <= t && t < p.end) { now = p; ok = true; } else if (p.start > t && next.title.empty()) next = p; return ok;
 }
 void App::keyGuide(Key k) {
+    if (keyPicking(k)) return;
     int dx = k == Key::Right ? 1 : k == Key::Left ? -1 : 0, dy = k == Key::Down ? 1 : k == Key::Up ? -1 : 0; if (k == Key::Back) { scr = beforeGuide; return; } if (groups.empty() || inGroup[group].empty()) return; int n = (int)inGroup[group].size(); auto* p = guideProgram();
-    if (dy) guideAt = std::clamp(guideAt + dy, 0, n - 1);
+    if (k == Key::Categories || (dy < 0 && !guideAt)) { picking = true; pick = group; }
+    else if (dy) guideAt = std::clamp(guideAt + dy, 0, n - 1);
     else if (dx) guideTime = p ? (dx > 0 ? p->end : p->start - 60) : guideTime + dx * 1800;
     else if (k == Key::PageUp || k == Key::PageDown) guideTime += (k == Key::PageDown ? 1 : -1) * 86400;
-    else if (k == Key::Categories) { scr = Live; picking = true; pick = group; }
     else if (k == Key::Favorite) { Tile x; x.channel = inGroup[group][guideAt]; std::string u = lib.live[x.channel].url; toggleFavorite(x); for (int i = 0; !groups.empty() && i < (int)inGroup[group].size(); i++) if (lib.live[inGroup[group][i]].url == u) guideAt = i; }
     else if (k == Key::Ok && svc.play) {
         auto& ch = lib.live[inGroup[group][guideAt]]; long long t = unixNow(); chan = guideAt;
@@ -124,7 +125,7 @@ void App::keyGuide(Key k) {
 void App::drawGuide(Canvas& c) {
     drawRail(c); clock(c, 1880); if (groups.empty() || inGroup[group].empty()) { c.text(LEFT, 200, t("empty"), 34, Fonts::Regular, SOFT); return; }
     auto& list = inGroup[group]; int n = (int)list.size(); guideAt = std::min(guideAt, n - 1); guideFirst = std::clamp(guideFirst, std::max(0, guideAt - GUIDE + 1), guideAt); long long now = unixNow(); auto* p = guideProgram(); auto& ch = lib.live[list[guideAt]];
-    float x = LEFT + c.text(LEFT, 66, t("guide"), 30, Fonts::ExtraBold, ACCENT) + 24; c.text(x, 66, groupName(group), 26, Fonts::SemiBold, SOFT, 900);
+    drawCats(c);
     if (p) { std::string when = hhmm(p->start) + " – " + hhmm(p->end); c.text(LEFT, 128, p->title, 46, Fonts::ExtraBold, WHITE, 1500); bool past = p->end <= now && (p->archive || (ch.archiveDays && now - p->start < ch.archiveDays * 86400LL)); c.text(LEFT, 170, when + "   ·   " + ch.name + (past ? "   ·   " + t("back") : p->start <= now && now < p->end ? "   ·   " + t("nowon") : ""), 24, Fonts::SemiBold, past ? ACCENT : SOFT, 1500); c.paragraph(LEFT, 208, 1500, p->text, 23, Fonts::Regular, rgb(0xD9CFC6), 32, 2); }
     else { c.text(LEFT, 128, ch.name, 46, Fonts::ExtraBold, WHITE, 1500); c.text(LEFT, 170, t("noguide"), 24, Fonts::Regular, SOFT); }
     auto X = [&](long long t) { return TIME_X + (float)(t - guideFrom) / SPAN * TIME_W; }; std::time_t d = (std::time_t)guideFrom; std::tm l{}; localtime_r(&d, &l); char day[16]; std::snprintf(day, sizeof day, "%02d-%02d", l.tm_mday, l.tm_mon + 1); c.text(LEFT, 288, day, 24, Fonts::SemiBold, WHITE);
@@ -141,6 +142,7 @@ void App::drawGuide(Canvas& c) {
         c.unclip();
     }
     if (now > guideFrom && now < guideFrom + SPAN) c.box({ X(now) - 1, 300, 3, 768 }, 1, ACCENT);
+    if (picking) drawPicker(c);
 }
 // ---- what somebody plays in
 void App::showPerson(const std::string& name, const std::vector<int>& movies, const std::vector<int>& series) { if (scr != Details || name != personName) return; roles.clear(); rolesRow = 0; for (bool m : { true, false }) { Row r; r.title = t(m ? "movies" : "series"); for (int i : m ? movies : series) { Tile x; (m ? x.movie : x.series) = i; r.tiles.push_back(x); } if (!r.tiles.empty()) roles.push_back(r); } scr = People; }

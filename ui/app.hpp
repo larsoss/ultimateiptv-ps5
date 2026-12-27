@@ -90,6 +90,7 @@ private:
     const std::string& tileTitle(const Tile&) const;
 
     void toggleFavorite(const Tile& x); bool heartOn(const Tile& x) const; void heart(Canvas&, float x, float y, float s, Color k); std::set<std::string> liked;
+    float drawCats(Canvas&); bool keyPicking(Key k);                            // the list with groups, on live TV and in the guide
     void go(int item); void drawRowList(Canvas&, std::vector<Row>&, int row, float left, float top, int tiles, bool focused); void moveRow(Row& r, int step, int tiles); bool keyRail(Key k);
     void keySearch(Key k); void drawSearch(Canvas&); void find(); void keyGuide(Key k); void drawGuide(Canvas&); void keyPeople(Key k); void drawPeople(Canvas&); void drawReviews(Canvas&); void drawPin(Canvas&); void keyPin(Key k);
     std::vector<std::pair<int, std::string>> buttons() const;                    // of the page: 0 watch, 1 start, 2 favourite, 3 reviews, 4 forget

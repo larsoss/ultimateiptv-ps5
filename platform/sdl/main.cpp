@@ -6,6 +6,7 @@
 #include "core/opensubs.hpp"
 #include "core/srt.hpp"
 #include "core/trakt.hpp"
+#include "core/phone.hpp"
 #include "media/player.hpp"
 #include "platform/sdl/config.hpp"
 #include "platform/sdl/assets.hpp"
@@ -16,6 +17,7 @@
 #include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
+#include <cerrno>
 #include <cmath>
 #include <ctime>
 #include <deque>
@@ -32,7 +34,15 @@ using namespace ui4;
 extern "C" { int sceSystemServiceLoadExec(const char*, const char**); void sceSystemServicePowerTick(void); int sceKernelGetOpenPsIdForSystem(void*); }
 #endif
 
-static std::string folder() { const char* d = std::getenv("ULTIMATEIPTV_DATA"); return d ? d : "/data/ultimateiptv"; }
+static std::string folder() {                                                 // the same settings for the payload and the app; /download0: only this app can see it
+    static const std::string at = [] () -> std::string {
+        if (const char* d = std::getenv("ULTIMATEIPTV_DATA")) return d;
+#ifdef NATIVE_APP
+        for (std::string d : { "/data/ultimateiptv", "/download0/ultimateiptv" }) { mkdir(d.c_str(), 0777); std::string p = d + "/.try"; if (FILE* f = std::fopen(p.c_str(), "wb")) { bool ok = std::fputc('1', f) != EOF; ok = !std::fclose(f) && ok; std::remove(p.c_str()); if (ok) return d; } }
+#endif
+        return "/data/ultimateiptv"; }();
+    return at;
+}
 static FILE* logFile = nullptr;
 static std::mutex logLock;
 #define LOG(...) do { std::lock_guard logGuard(logLock); std::printf(__VA_ARGS__); std::puts(""); std::fflush(stdout); if (logFile) { std::fprintf(logFile, __VA_ARGS__); std::fputs("\n", logFile); std::fflush(logFile); } } while (0)
@@ -67,6 +77,11 @@ public:
 private:
     std::mutex m; std::condition_variable cv; std::deque<std::function<void()>> jobs; std::thread t;
 };
+static bool ownPage = true;                                                    // the page for the phone is on the console itself, not on the website
+static std::string net(std::string s) {
+    if (!ownPage) for (std::string x : { " Je telefoon moet op hetzelfde netwerk zitten.", " Your phone has to be on the same network.", " Das Handy muss im selben Netzwerk sein.", ", connecté au même réseau", " Le téléphone doit être sur le même réseau.", ", en la misma red", " El móvil debe estar en la misma red." }) if (size_t i = s.find(x); i != std::string::npos) s.erase(i, x.size());
+    return s;
+}
 static std::string say(const std::string& lang, const char* nl, const char* en, const char* de, const char* fr, const char* es) { return lang == "nl" ? nl : lang == "de" ? de : lang == "fr" ? fr : lang == "es" ? es : en; }
 #define L5(...) say(lang, __VA_ARGS__)
 
@@ -316,22 +331,36 @@ private:
     bool playing = false, changed = false, tracks = false, failed = false; double jump = -1; int presses = 0; Uint32 jumpAt = 0, barUntil = 0, saved = 0, begun = 0, tick = 0, lastPlaying = 0;
 };
 
-int main(int, char**) {
+#ifdef NATIVE_APP
+extern "C" { extern size_t native_heap; extern int native_heap_kind; size_t sceKernelGetDirectMemorySize(void); void native_note(const char*); void native_stop(const char*); void native_tell(const char*); }
+#define FAIL(...) do { char t[400]; std::snprintf(t, sizeof t, "Ultimate IPTV: " __VA_ARGS__); LOG("%s", t); native_stop(t); } while (0)
+#define STEP(x) native_note(x "\n")
+#else
+#define STEP(x)
+#define FAIL(...) LOG(__VA_ARGS__)
+#endif
+int main(int, char**) { STEP("main");
     mkdir(folder().c_str(), 0755);
     logFile = std::fopen((folder() + "/log.txt").c_str(), "w");
     LOG("Ultimate IPTV for PS5 " APP_VERSION);
+#ifdef NATIVE_DEBUG
+    std::thread([] { for (int k = 0; k < 3; k++) { SDL_Delay(k ? 9000 : 6000); std::string t = readFile(folder() + "/log.txt"); native_tell(t.substr(t.size() > 700 ? t.size() - 700 : 0).c_str()); } }).detach();
+#endif
     secureGet = mediaGet;
     SDL_SetMainReady();
-    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK | SDL_INIT_EVENTS)) { LOG("SDL_Init: %s", SDL_GetError()); return 1; }
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK | SDL_INIT_EVENTS)) { FAIL("SDL_Init: %s", SDL_GetError()); return 1; }
     SDL_Window* win = SDL_CreateWindow("Ultimate IPTV", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 1920, 1080, SDL_WINDOW_SHOWN);
     SDL_Surface* out = win ? SDL_GetWindowSurface(win) : nullptr;
-    if (!out) { LOG("picture: %s", SDL_GetError()); return 1; }
+    if (!out) { FAIL("picture: %s", SDL_GetError()); return 1; }
     LOG("picture %dx%d, driver %s, %d controller(s)", out->w, out->h, SDL_GetCurrentVideoDriver(), SDL_NumJoysticks());
+#ifdef NATIVE_APP
+    LOG("memory: %zu MB of %zu MB, kind %d; settings in %s", native_heap >> 20, sceKernelGetDirectMemorySize() >> 20, native_heap_kind, folder().c_str());
+#endif
     SDL_ShowCursor(SDL_DISABLE);
     const Uint32 WAKE = SDL_RegisterEvents(1);
     auto wake = [&] { SDL_Event e{}; e.type = WAKE; SDL_PushEvent(&e); };
     Fonts fonts;
-    for (auto& f : FONT_FILES) if (!fonts.add((Fonts::Weight)f.weight, std::string(f.begin, f.end))) { LOG("font %d missing", f.weight); return 1; }
+    for (auto& f : FONT_FILES) if (!fonts.add((Fonts::Weight)f.weight, std::string(f.begin, f.end))) { FAIL("font %d missing", f.weight); return 1; }
 
     std::mutex m;                                                             // everything below up to "threads"
     Account account = readAccount(), viaApi; std::string status; std::unique_ptr<Library> fresh, films; int job = 0; bool loadingFilms = false; std::atomic<bool> giveUp{ false };
@@ -344,7 +373,7 @@ int main(int, char**) {
     // Trakt lives on its own thread; the screens only see these
     bool traktLinked = false; std::string traktUser; Trakt::Watched seenThere; std::atomic<int> linking{ 0 };
     std::function<void(Series&)> markShow;
-    auto web = std::make_unique<Worker>(), info = std::make_unique<Worker>(), guideWork = std::make_unique<Worker>(), traktWork = std::make_unique<Worker>();
+    auto web = std::make_unique<Worker>(), info = std::make_unique<Worker>(), guideWork = std::make_unique<Worker>(), phoneWork = std::make_unique<Worker>(), traktWork = std::make_unique<Worker>();
     std::unordered_map<std::string, TitleInfo> details; struct Want { std::string key; bool series = false, full = false; int index = 0; Uint32 at = 0; } want; bool asking = false; App* self = nullptr;
     struct Guide { Programs l; Uint32 at = 0; }; std::unordered_map<std::string, Guide> guides; std::deque<std::pair<std::string, std::string>> guideAsk; bool guideBusy = false; std::shared_ptr<std::map<std::string, Programs>> xmltv, nextXmltv;
     App app({ [&](const std::string& u) { return pictures.get(u); },
@@ -359,7 +388,7 @@ int main(int, char**) {
                   std::string k = (all ? "a" : "s") + ch.url; auto g = guides.find(k); bool old = g == guides.end() || SDL_GetTicks() - g->second.at > (all ? 3600000u : 600000u);
                   if (old) { if (std::none_of(guideAsk.begin(), guideAsk.end(), [&](auto& x) { return x.first == k; }) && guideAsk.size() < 60) guideAsk.push_back({ k, ch.url }); }
                   if (g != guides.end()) return &g->second.l; auto f = guides.find((all ? "s" : "a") + ch.url); return f != guides.end() && !f->second.l.empty() ? &f->second.l : nullptr; },
-              [] { std::time_t n = std::time(nullptr); std::tm l{}; localtime_r(&n, &l); return (long long)n + l.tm_gmtoff; },
+              [] { std::time_t n = std::time(nullptr); std::tm l{}; localtime_r(&n, &l); long long off = (l.tm_hour * 60 + l.tm_min) - (long long)n / 60 % 1440; if (off > 840) off -= 1440; if (off < -720) off += 1440; return (long long)n + off * 60; },
               [] { return (long long)std::time(nullptr); } });
     self = &app; Image::other = mediaPicture; app.history.load(readFile(folder() + "/history.json"));
     const bool blueFirst = out->format->format != SDL_PIXELFORMAT_ABGR8888;
@@ -456,12 +485,12 @@ int main(int, char**) {
     auto settings = [&] {
         const std::string lang = account.lang; auto yes = [&](bool b) { return b ? L5("Aan", "On", "An", "Activé", "Sí") : L5("Uit", "Off", "Aus", "Désactivé", "No"); }; auto& l = app.library(); using S = Setting; std::vector<Section> v(6);
         auto off = [&](const GroupFilter& f) { return f.hide.empty() ? L5("Alles aan", "All on", "Alle an", "Tout activé", "Todo activado") : std::to_string(f.hide.size()) + L5(" uit", " off", " aus", " désactivés", " desactivados"); };
-        Section& p = v[0]; p.icon = 0; p.title = L5("Afspeellijst", "Playlist", "Playlist", "Liste", "Lista"); p.qr = setupAddress; p.qrText = setupAddress.empty() ? "" : setupAddress.substr(7);
-        p.rows = { { "list", L5("Instellen met je telefoon", "Set up with your phone", "Mit dem Handy einrichten", "Configurer avec ton téléphone", "Configurar con tu móvil"), L5("Scan de QR-code en vul alles in op je telefoon. Je telefoon moet op hetzelfde netwerk zitten.", "Scan the QR code and fill in everything on your phone. Your phone has to be on the same network.", "QR-Code scannen und alles am Handy eingeben. Das Handy muss im selben Netzwerk sein.", "Scanne le QR code et remplis tout sur ton téléphone, connecté au même réseau.", "Escanea el código QR y rellena todo en tu móvil, en la misma red."), S::Button },
+        Section& p = v[0]; p.icon = 0; p.title = L5("Afspeellijst", "Playlist", "Playlist", "Liste", "Lista"); p.qr = setupAddress; p.qrText = setupAddress.empty() || setupAddress.rfind("https", 0) == 0 ? "" : setupAddress.substr(7);
+        p.rows = { { "list", L5("Instellen met je telefoon", "Set up with your phone", "Mit dem Handy einrichten", "Configurer avec ton téléphone", "Configurar con tu móvil"), net(L5("Scan de QR-code en vul alles in op je telefoon. Je telefoon moet op hetzelfde netwerk zitten.", "Scan the QR code and fill in everything on your phone. Your phone has to be on the same network.", "QR-Code scannen und alles am Handy eingeben. Das Handy muss im selben Netzwerk sein.", "Scanne le QR code et remplis tout sur ton téléphone, connecté au même réseau.", "Escanea el código QR y rellena todo en tu móvil, en la misma red.")), S::Button },
             { "livefrom", L5("Live tv: landen", "Live TV: countries", "Live-TV: Länder", "TV en direct : pays", "TV en directo: países"), chosen(prefs.live) }, { "livegroups", L5("Live tv: groepen", "Live TV: groups", "Live-TV: Gruppen", "TV en direct : groupes", "TV en directo: grupos"), off(prefs.live) },
             { "filmfrom", L5("Films en series: landen", "Movies and series: countries", "Filme und Serien: Länder", "Films et séries : pays", "Películas y series: países"), chosen(prefs.films) }, { "filmgroups", L5("Films en series: groepen", "Movies and series: groups", "Filme und Serien: Gruppen", "Films et séries : groupes", "Películas y series: grupos"), off(prefs.films) },
             { "reload", L5("Afspeellijst opnieuw laden", "Load the playlist again", "Playlist neu laden", "Recharger la liste", "Volver a cargar la lista"), "" } };
-        p.status = count(l.live.size()) + L5(" zenders, ", " channels, ", " Sender, ", " chaînes, ", " canales, ") + count(l.movies.size()) + L5(" films en ", " movies and ", " Filme und ", " films et ", " películas y ") + count(l.series.size()) + L5(" series geladen", " series loaded", " Serien geladen", " séries chargés", " series cargadas");
+        if (!l.live.empty() || !l.movies.empty() || !l.series.empty()) p.status = count(l.live.size()) + L5(" zenders, ", " channels, ", " Sender, ", " chaînes, ", " canales, ") + count(l.movies.size()) + L5(" films en ", " movies and ", " Filme und ", " films et ", " películas y ") + count(l.series.size()) + L5(" series geladen", " series loaded", " Serien geladen", " séries chargés", " series cargadas");
         Section& w = v[1]; w.icon = 1; w.title = L5("Weergave", "Display", "Anzeige", "Affichage", "Pantalla"); char h[16]; std::snprintf(h, sizeof h, "%+d", prefs.hours);
         w.rows = { { "lang", L5("Taal van de app", "Language of the app", "Sprache der App", "Langue de l’app", "Idioma de la app"), languageName(lang), S::Cycle }, { "start", L5("Beginscherm", "Start screen", "Startbildschirm", "Écran d’accueil", "Pantalla de inicio"), prefs.startLast ? L5("Laatste zender", "Last channel", "Letzter Sender", "Dernière chaîne", "Último canal") : L5("Hoofdmenu", "Main menu", "Hauptmenü", "Menu principal", "Menú principal"), S::Cycle },
             { "clock", L5("Klok", "Clock", "Uhr", "Horloge", "Reloj"), yes(prefs.clock), S::Cycle }, { "hours", L5("Tijdverschil", "Time difference", "Zeitverschiebung", "Décalage horaire", "Diferencia horaria"), prefs.hours ? h + L5(" u", " h", " Std.", " h", " h") : L5("geen", "none", "keine", "aucun", "ninguna"), S::Cycle } };
@@ -525,7 +554,7 @@ int main(int, char**) {
         const std::string lang = account.lang; auto& f = live ? prefs.live : prefs.films; pickCodes = { "" }; std::vector<std::string> names{ L5("Alles aan", "All on", "Alle an", "Tout activer", "Activar todo") }; std::vector<bool> on{ f.hide.empty() };
         for (auto& [g, k] : groupsOf(live)) if (f.country(g) && (f.open || !f.lock.count(g))) { pickCodes.push_back(g); names.push_back((g.empty() ? L5("Overig", "Other", "Sonstige", "Autres", "Otros") : g) + "  ·  " + count((size_t)k)); on.push_back(!f.hide.count(g)); }
         app.choose(live ? "livegroups" : "filmgroups", live ? L5("Live tv: welke groepen?", "Live TV: which groups?", "Live-TV: welche Gruppen?", "TV en direct : quels groupes ?", "TV en directo: ¿qué grupos?") : L5("Films en series: welke groepen?", "Movies and series: which groups?", "Filme und Serien: welche Gruppen?", "Films et séries : quels groupes ?", "Películas y series: ¿qué grupos?"), names, 0, on); };
-    auto phone = [&](std::string text) { const std::string lang = account.lang; Card c; c.on = true; c.title = L5("Open op je telefoon of pc", "Open on your phone or PC", "Am Handy oder PC öffnen", "Ouvre sur ton téléphone ou PC", "Abre en tu móvil o PC"); c.text = std::move(text); c.code = setupAddress; if (c.code.rfind("http://", 0) == 0) c.code.erase(0, 7); c.qr = setupAddress; app.setCard(c); };
+    auto phone = [&](std::string text) { const std::string lang = account.lang; Card c; c.on = true; c.title = L5("Open op je telefoon of pc", "Open on your phone or PC", "Am Handy oder PC öffnen", "Ouvre sur ton téléphone ou PC", "Abre en tu móvil o PC"); c.text = net(std::move(text)); c.code = setupAddress; if (c.code.rfind("http://", 0) == 0) c.code.erase(0, 7); else c.code.clear(); c.qr = setupAddress; app.setCard(c); };
     auto link = [&] {
         const std::string lang = account.lang; Card c; c.on = true; c.title = L5("Koppelen met Trakt", "Link with Trakt", "Mit Trakt verbinden", "Associer Trakt", "Vincular con Trakt"); c.status = L5("Code opvragen…", "Asking for a code…", "Code wird geholt…", "Demande du code…", "Pidiendo el código…"); app.setCard(c); int mine = ++linking;
         traktWork->post([&, c, lang, mine]() mutable {
@@ -614,7 +643,11 @@ int main(int, char**) {
         });
     };
     HttpServer server; const int port = 8686;
-    bool serving = server.start(port, [&](const std::string& method, const std::string& path, const std::string& body) {
+    bool serving =
+#ifndef __PROSPERO__
+        !std::getenv("ULTIMATEIPTV_RELAY") &&
+#endif
+        server.start(port, [&](const std::string& method, const std::string& path, const std::string& body) {
         std::lock_guard l(m); bool nl = account.lang == "nl"; HttpAnswer r; r.status = 200;
         if (method == "POST" && path == "/") {
             Account a{ formValue(body, "url"), formValue(body, "server"), formValue(body, "user"), formValue(body, "pass"), formValue(body, "lang"), formValue(body, "oskey") };
@@ -628,7 +661,25 @@ int main(int, char**) {
         else r.status = 404;
         return r; });
     std::string address = serving && !localAddress().empty() ? "http://" + localAddress() + ":" + std::to_string(port) : "";
+    if (!serving) LOG("port %d: %s", port, std::strerror(errno));
     LOG("setup page: %s", address.empty() ? "not available" : address.c_str());
+    ownPage = serving;
+    // No page of our own (a title of the console may not listen on the network): then over the website.
+    struct { PhonePage page; Uint32 next = 0; bool busy = false; } relay;
+    auto askPhone = [&](Uint32 now) {
+        if (serving || relay.busy || !licensed || (Sint32)(now - relay.next) < 0) return;
+        relay.busy = true; relay.next = now + 3000; Account a = account; const std::string site = "https://ultimateiptvapp.com/api/v1/setup";
+        phoneWork->post([&, a, site, p = relay.page]() mutable {
+            std::vector<PhoneAnswer> got; bool fresh = false;
+            if (p.id.empty()) { auto r = phoneWork->web()({ "POST", site, phoneRequest(a.lang, a.xtream() ? a.server : a.url, a.user, a.xtream(), !a.pass.empty(), !a.osKey.empty()), { { "Content-Type", "application/json" } } }); fresh = r.ok() && phonePage(r.body, p); LOG("setup over the website: %s", fresh ? "ready" : r.error.empty() ? std::to_string(r.status).c_str() : r.error.c_str()); }
+            else { auto r = phoneWork->web()({ "GET", site + "/" + p.id + "?k=" + p.secret, "", {} }); if (r.ok()) got = phoneAnswers(r.body); else if (r.status >= 400 && r.status < 500) p = {}; }
+            later.post([&, p, got, fresh] {
+                relay.busy = false; bool other = p.id != relay.page.id; relay.page = p; if (other) { std::lock_guard l(m); address = p.url; wake(); } if (fresh) relay.next = SDL_GetTicks() + 3000;
+                for (auto& x : got) {
+                    { std::lock_guard l(m); Account n = account; if (!x.osKey.empty()) n.osKey = x.osKey; n.url = x.xtream ? "" : x.url; n.server = x.xtream ? x.url : ""; n.user = x.xtream ? x.user : ""; n.pass = x.xtream ? x.keepPass ? account.pass : x.pass : ""; account = n; saveAccount(n); reload = true; }
+                    std::set<std::string> want; std::string w; for (char c : x.groups + ",") if (c == ',' || c == ';' || c == ' ') { if (w.size() >= 2 && w.size() <= 3) want.insert(w); w.clear(); } else w += (char)std::toupper((unsigned char)c);
+                    if (!want.empty()) { prefs.live.want = prefs.films.want = want; prefs.save(); applyFilter(); }
+                    const std::string lang = account.lang; message = L5("Ontvangen van je telefoon", "Received from your phone", "Vom Handy empfangen", "Reçu de ton téléphone", "Recibido del móvil"); messageUntil = SDL_GetTicks() + 5000; wake(); LOG("setup: received from the phone"); } }); }); };
 
     Canvas canvas(1920, 1080, fonts);
     std::set<SDL_JoystickID> open; bool started = false; bool dirty = true, run = true, have = false, waiting = false; int minute = -1;
@@ -706,6 +757,7 @@ int main(int, char**) {
             else { if (show && SDL_UpdateWindowSurface(win)) { LOG("showing the picture: %s", SDL_GetError()); return 1; } if (!show) SDL_Delay(2); continue; }
         }
         if (!watching->on()) askDetails();
+        if (!have || app.screen() == App::Options) askPhone(now);
         askGuide(); if ((Sint32)(now - favAt) >= 0) syncFav();
         if (messageUntil && (Sint32)(now - messageUntil) >= 0) { message.clear(); messageUntil = 0; dirty = true; }
         app.notice(message.empty() && waiting ? (account.lang == "nl" ? "Films en series worden geladen…" : "Loading movies and series…") : message);
@@ -719,11 +771,13 @@ int main(int, char**) {
             else for (int x = 0; x < 1920; x++) d[x] = s[x];
         }
         arrow.over((uint32_t*)out->pixels, out->pitch / 4, blueFirst); SDL_UnlockSurface(out);
-        if (SDL_UpdateWindowSurface(win)) { LOG("showing the picture: %s", SDL_GetError()); return 1; }
+        static bool first = true; if (first) LOG("first screen");
+        if (SDL_UpdateWindowSurface(win)) { FAIL("showing the picture: %s", SDL_GetError()); return 1; }
+        if (first) { LOG("on the screen"); first = false; }
     }
     LOG("closing"); watching->stop(); writeFile(folder() + "/history.json", app.history.save());
     server.stop(); { std::lock_guard l(m); job++; } giveUp = true; if (loader.joinable()) loader.join();
-    ++linking; traktWork.reset(); guideWork.reset(); info.reset(); web.reset(); later.run(); watching.reset(); SDL_Quit();
+    ++linking; traktWork.reset(); guideWork.reset(); phoneWork.reset(); info.reset(); web.reset(); later.run(); watching.reset(); SDL_Quit();
     LOG("closed");
 #ifdef __PROSPERO__
     sceSystemServiceLoadExec("exit", nullptr);                                  // back to the home screen

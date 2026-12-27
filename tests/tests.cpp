@@ -2,6 +2,7 @@
 #include "core/epg.hpp"
 #include "core/favorites.hpp"
 #include "core/groups.hpp"
+#include "core/phone.hpp"
 #include "core/license.hpp"
 #include "core/opensubs.hpp"
 #include "core/history.hpp"
@@ -94,6 +95,8 @@ int main() {
     { auto f = GroupFilter::parse(""); f.lock.insert("NL | XXX"); CHECK(!f.keep("NL | XXX") && f.locked("NL | XXX") && GroupFilter::adult("NL | XXX") && !GroupFilter::adult("NL | KIDS")); f.open = true; CHECK(f.keep("NL | XXX")); }
     CHECK(drawOrder("NPO 1") == "NPO 1" && drawOrder("AR | سلام HD") == "AR | \uFEE1\uFEFC\uFEB3 HD");
     { Fonts f; CHECK(f.load("assets/fonts")); for (uint32_t c : { 0x1D34u, 0x1D2Cu, 0x25CFu, 0x2726u, 0x15Fu, 0x39Fu, 0xFEE1u, 0x1F1F3u, 0x26Au, 0x2076u }) CHECK(!f.glyph(c, Fonts::SemiBold, 30).a.empty()); CHECK(f.glyph(0xE123, Fonts::SemiBold, 30).advance == 0); CHECK(f.glyph(0x1D34, Fonts::SemiBold, 30).h < f.glyph('H', Fonts::SemiBold, 30).h); }
+    { PhonePage p; Json j; CHECK(Json::parse(phoneRequest("nl", "http://h", "u\"x", true, true, false), j) && j["prefill"].str("user") == "u\"x" && j["labels"].str("save") == "Naar tv sturen" && phonePage(R"({"id":"a","secret":"b","url":"https://x/s/a"})", p) && !phonePage("{}", p));
+      auto l = phoneAnswers(R"({"items":[{"type":"xtream","url":"http://h:80","user":"u","pass":"","keepPass":true,"groups":"NL, BE","sub":{"key":"K"}},{"settings":{}}]})"); CHECK(l.size() == 1 && l[0].xtream && l[0].keepPass && l[0].osKey == "K"); }
     { License l; long long now = 1000000; CHECK(l.state(now) == License::Unknown); auto rq = licenseRequest(l, "ps5-abcdefgh", "1"); CHECK(rq.method == "POST" && rq.body.find("\"platform\":\"ps5\"") != std::string::npos);
         CHECK(l.take(R"({"code":"ABCD-EFGH","status":"trial","ended":null,"trialEnds":173800000,"tester":false,"free":true,"prices":{"6m":"3.99","1y":"5.99","life":"19.99"},"activateUrl":"https://u/activate?code=ABCD-EFGH","serverTime":1000000})", now)); CHECK(l.state(now) == License::Trial && l.daysLeft(now) == 2 && l.price6 == "3.99" && l.state(900000000000) == License::Trial);
         License k; CHECK(k.load(l.save()) && k.free && k.url == l.url && k.trialEnds == l.trialEnds); k.free = false; CHECK(k.state(now) == License::Trial && k.state(173800001) == License::Expired);

@@ -3,7 +3,7 @@
 The PS5 version of [Ultimate IPTV](https://ultimateiptvapp.com): live TV, movies and series from **your own** playlist
 (M3U or Xtream Codes). The app contains no channels, movies or playlists.
 
-> **Status: 0.5.1, test build.** Live TV, movies and series play, with sound and subtitles. Not yet tried
+> **Status: 0.6.0, test build.** Live TV, movies and series play, with sound and subtitles. Not yet tried
 > on many streams.
 
 ![Main menu](docs/menu.png)
@@ -23,14 +23,15 @@ watched in another app that works with Trakt counts too. You need a free Trakt a
 - **No long lists.** Choose the countries and groups you want to see. The rest is gone, also when searching.
 - **TV guide with watching back,** when your provider keeps the programmes.
 - **Easy to set up.** Scan the QR code and fill in the playlist on your phone. No typing with a controller.
-- **Your playlist stays yours.** It goes from your device straight to your provider, not through us. No ads.
+- **Your playlist stays yours.** The app talks straight to your provider, not through us. Only while you set up with a phone, what you
+  fill in is on our website for a moment, until the app has fetched it. No ads.
 - **PIN** for groups that are not for everyone, and a **sleep timer**.
 
 ## Install
 
-You need a PS5 that runs homebrew. Download `ultimateiptv.elf` from the
-[latest release](https://github.com/larsoss/ultimateiptv-ps5/releases/latest) and send it to the console with a payload manager, or to
-port 9021. The app starts and makes its own tile on the home screen.
+You need a PS5 that runs homebrew, with a loader for apps such as ShadowMountPlus. Download `PPSA98686.zip` from the
+[latest release](https://github.com/larsoss/ultimateiptv-ps5/releases/latest), unpack it and put the folder `PPSA98686` in
+`/data/homebrew` on the console. The app is then under Media. Close the app before you replace it with a newer version.
 
 ## Price
 
@@ -81,20 +82,30 @@ newer; with an older one the program stops at once) and build its
 [SDL2](https://github.com/ps5-payload-dev/SDL) as a static library, then:
 
 ```sh
-PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk SDL=/path/to/sdl VERSION=0.5.1 platform/ps5/build.sh
+PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk SDL=/path/to/sdl VERSION=0.6.0 platform/ps5/build.sh
 ```
 
 The player needs FFmpeg and mbedTLS: `platform/deps.sh ps5 <sources> <folder>`, then give that folder as `AV` to `build.sh`.
 
-Send `build/ultimateiptv.elf` to an ELF loader on the console (port 9021). It makes a tile "Ultimate IPTV" on the home screen
-and opens the app. After a restart of the console, send it again; the tile stays. Settings are in `/data/ultimateiptv`; the logs are
-at `http://<address of the PS5>:8687/log`. Without a playlist the main menu shows the address to open on a phone.
+That makes one ELF file for a loader (port 9021), handy while developing. The app for the home screen is made by `build-app.sh`, with the
+start-up code, converter and `libc.prx` of [ps5-native-app-boilerplate](https://github.com/blackbearrevived/ps5-native-app-boilerplate)
+(run `make` there once):
+
+```sh
+BOILER=/path/to/boilerplate SDL=/path/to/sdl AV=/path/to/av VERSION=0.6.0 platform/ps5/build-app.sh   # build/PPSA98686.zip
+```
+
+As a title the app may not listen on the network, so setting up with a phone goes over ultimateiptvapp.com, and it gets its memory from the
+console itself (`platform/ps5/app`). Its settings are in its own `/download0`. The ELF version keeps them in `/data/ultimateiptv`, and has
+its logs at `http://<address of the PS5>:8687/log`.
 
 ## Third-party parts
 
 - SDL2 — zlib licence
 - FFmpeg 7.1 — LGPL 3 or later, built without GPL parts (`platform/deps.sh` has the exact options)
 - mbedTLS 3.6 — Apache 2.0
+- dlmalloc by Doug Lea — public domain
+- ps5-native-app-boilerplate by BlackBearReloaded: start-up code, `libc.prx` — GPL 3.0 or later (part of the built app, not of this repository)
 - QR Code generator by Project Nayuki — MIT
 - PS5 payload SDK: start-up code and system libraries — GPL 3.0 or later (part of the built program, not of this repository)
 - `stb_truetype`, `stb_image`, `stb_image_write` by Sean Barrett and others — public domain / MIT
