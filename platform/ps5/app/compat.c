@@ -73,6 +73,14 @@ int __wrap_pthread_create(pthread_t* t, const pthread_attr_t* a, void* (*f)(void
     pthread_attr_t own; if (pthread_attr_init(&own)) return __real_pthread_create(t, a, f, arg);
     pthread_attr_setstacksize(&own, 2 << 20); int r = __real_pthread_create(t, &own, f, arg); pthread_attr_destroy(&own); return r;
 }
+// A number that belongs to the console, for the licence: the address of its network card. The number of the console itself is closed to a
+// title. An address that is made up (all the same, or not from a maker of network cards) is not good enough: others could have it too.
+extern int sceNetGetMacAddress(void* a, int f);
+int native_console(unsigned char* to) {
+    int (*volatile mac)(void*, int) = sceNetGetMacAddress; unsigned char a[16]; memset(a, 0, sizeof a);
+    if (!mac || mac(a, 0) || (a[0] & 3) || !(a[0] | a[1] | a[2]) || !(a[3] | a[4] | a[5])) return 0;
+    memset(to, 0, 16); memcpy(to, a, 6); return 1;
+}
 void native_note(const char* s) { note(s, strlen(s)); }
 void native_stop(const char* s) { note(s, strlen(s)); tell(s); leave(); }
 void native_tell(const char* s) { tell(s); }

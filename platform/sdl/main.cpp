@@ -352,7 +352,7 @@ private:
 };
 
 #ifdef NATIVE_APP
-extern "C" { extern size_t native_heap; extern int native_heap_kind; size_t sceKernelGetDirectMemorySize(void); void native_note(const char*); void native_stop(const char*); void native_tell(const char*); }
+extern "C" { extern size_t native_heap; extern int native_heap_kind; size_t sceKernelGetDirectMemorySize(void); void native_note(const char*); void native_stop(const char*); void native_tell(const char*); int native_console(unsigned char*); }
 #define FAIL(...) do { char t[400]; std::snprintf(t, sizeof t, "Ultimate IPTV: " __VA_ARGS__); LOG("%s", t); native_stop(t); } while (0)
 #define STEP(x) native_note(x "\n")
 #else
@@ -546,7 +546,12 @@ int main(int, char**) { STEP("main");
         deviceId = trim(readFile(folder() + "/device"));
         if (deviceId.size() < 12) { std::string raw(16, 0);
 #ifdef __PROSPERO__
+#ifdef NATIVE_APP
+            bool ok = native_console((unsigned char*)raw.data()) != 0;
+#else
             bool ok = sceKernelGetOpenPsIdForSystem(raw.data()) == 0 && raw != std::string(16, 0);
+#endif
+            LOG("number of the console: %s", ok ? "yes" : "not available");
 #else
             bool ok = false;
 #endif

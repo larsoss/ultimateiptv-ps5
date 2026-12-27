@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.2 (test build)
+
+- The licence stays with the console when the app is removed and installed again. In 0.6.0 and 0.6.1 a new installation got a new code.
+
 ## 0.6.1 (test build)
 
 - The playlist is kept on the console for a day. The app starts much faster, and does not ask your provider for everything at every start;

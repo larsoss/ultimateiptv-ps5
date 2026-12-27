@@ -13,7 +13,7 @@ for f in core/*.cpp ui/*.cpp media/*.cpp third_party/qrcodegen.cpp platform/sdl/
   $CC -std=c++20 -O2 -fexceptions -frtti -ffunction-sections -fdata-sections "-DAPP_VERSION=\"$V\"" -DNATIVE_APP $DEBUG -D__PROSPERO__ -I. -I"$SDL/include/SDL2" -I"$AV/include" -isystem third_party -Wall -Wno-misleading-indentation -Wno-unused-function -c "$f" -o "$O/$(echo "$f" | tr / _).o"
 done
 $CC -c platform/sdl/assets.S -o $O/assets.o
-$CC -std=c11 -O2 -c platform/ps5/app/compat.c -o $O/compat.o
+$CC -std=c11 -O2 $DEBUG -c platform/ps5/app/compat.c -o $O/compat.o
 $CC -std=gnu11 -O2 -w -fno-builtin -I. -c platform/ps5/app/heap.c -o $O/heap.o
 $CC -std=c++20 -O2 -fno-exceptions -fno-rtti -c "$N/app_crt.cpp" -o $O/crt.o
 sed -e 's/KEEP(\*(\.eh_frame_hdr))/__eh_frame_hdr_start = .; & __eh_frame_hdr_end = .;/' -e 's/KEEP(\*(\.eh_frame))/__eh_frame_start = .; & __eh_frame_end = .;/' -e '0,/QUAD(/s/QUAD(/__image_base = .; QUAD(/' "$N/ps5-pie.ld" > $O/link.ld
