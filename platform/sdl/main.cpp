@@ -118,7 +118,14 @@ int main(int, char**) {
         loader = std::thread([&, a, mine] {
             auto lib = std::make_unique<Library>(); std::string error; Uint32 t = SDL_GetTicks();
             Account x = a; bool link = !a.xtream() && xtreamLink(a.url, x.server, x.user, x.pass), api = false;
-            Xtream server(x.server, x.user, x.pass, [&](const std::string& u, bool& ok) { auto r = httpGet(u, 256u << 20, 90, &giveUp); ok = r.ok(); return r.body; });
+            Xtream server(x.server, x.user, x.pass, [&](const std::string& u, bool& ok) {
+                std::string what = u.substr(std::min(u.size(), u.rfind("&action=") + 8));                  // never the account
+                for (int again = 0;; again++) {                                                              // some servers refuse now and then
+                    Uint32 from = SDL_GetTicks(); auto r = httpGet(u, 256u << 20, 90, &giveUp); ok = r.ok();
+                    LOG("%s: %d, %zu bytes in %u ms %s", what.c_str(), r.status, r.body.size(), SDL_GetTicks() - from, r.error.c_str());
+                    if (ok || again == 2 || giveUp) return r.body;
+                    for (int i = 0; i < 10 * (again + 1) && !giveUp; i++) SDL_Delay(200);
+                } });
             if (x.xtream()) { api = server.loadLive(*lib, error); if (api && link && lib->live.empty()) api = false; }
             if (!api && link) { LOG("the API did not answer, reading the playlist: %s", error.c_str()); error.clear(); *lib = Library(); }
             if (!api && !a.xtream()) { auto r = httpGet(a.url, 256u << 20, 90, &giveUp); if (r.ok()) { *lib = parseM3u(r.body); if (lib->live.empty() && lib->movies.empty() && lib->series.empty()) error = "no channels in this list"; } else error = r.error; }

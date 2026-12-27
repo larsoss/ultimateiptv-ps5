@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.5 (test build)
+
+- Tries a part of the playlist again when the server refuses it for a moment (movies and series stayed empty).
+- The log says how each part of the playlist loaded, without the account.
+
 ## 0.1.4 (test build)
 
 - A playlist link of an Xtream server (`get.php?username=…`) is now read over the API of that server, which answers in seconds. If
