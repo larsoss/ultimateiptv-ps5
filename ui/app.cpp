@@ -162,6 +162,7 @@ void App::keyOptions(Key k) {
     else if (k == Key::Ok && onSetting) onSetting(rows[line].id, 0);
 }
 void App::key(Key k) {
+    if (letter.on) { if (k == Key::Back || k == Key::Ok) { letter = {}; if (onLetterClosed) onLetterClosed(); } return; }
     if (wall.on) { if (k == Key::Back) quit = true; else if (k == Key::Ok && onWallCheck) onWallCheck(); return; }
     if (pinOpen) { keyPin(k); return; }
     if (scr == Options) { keyOptions(k); return; }
@@ -429,9 +430,11 @@ void App::drawDetails(Canvas& c) {
         c.text(r.x, r.y + 206, e.title, 22, Fonts::SemiBold, WHITE, 300);
     }
 }
+void App::drawOver(Canvas& c, const Card& what) { Card keep = std::move(card); card = what; drawCard(c); card = std::move(keep); }
 void App::draw(Canvas& c) {
     hits.clear();
-    if (wall.on) { background(c); Card keep = std::move(card); card = wall; drawCard(c); card = std::move(keep); hits.clear(); return; }
+    if (letter.on) { background(c); drawOver(c, letter); return; }
+    if (wall.on) { background(c); drawOver(c, wall); hits.clear(); return; }
     { const Tile* x = scr == Details ? &cur : scr == People && !roles.empty() ? &roles[rolesRow].tiles[roles[rolesRow].focus] : (scr == Movies || scr == Shows) && !rows.empty() ? &rows[row].tiles[rows[row].focus] : nullptr; background(c, x, scr == Details); }
     drawScreen(c);
     if (note.empty()) return;

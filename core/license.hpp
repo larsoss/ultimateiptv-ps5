@@ -4,7 +4,7 @@
 namespace ui4 {
 struct License {
     enum Status { Unknown, Trial, Active, Expired };
-    std::string code, status, ended, url, price6, price12, priceLife; long long trialEnds = 0, paidUntil = 0, offset = 0, checked = 0; bool tester = false, free = false;     // times in milliseconds
+    std::string code, status, ended, url, price6, price12, priceLife; long long trialEnds = 0, paidUntil = 0, offset = 0, checked = 0, notice = 0; bool tester = false, free = false;     // times in milliseconds
     bool take(const std::string& answer, long long nowMs);          // an answer of the server
     bool load(const std::string& json); std::string save() const;
     Status state(long long nowMs) const;
@@ -12,5 +12,7 @@ struct License {
 };
 /** Has something been paid? Only asks, for a licence that has a code: often, so that a payment is seen at once. */
 Request paidRequest(const License& l);
+/** The maker left a message for this device (License::notice): fetch it, or say that it has been read. Only the device itself gets the text. */
+Request noticeRequest(const std::string& deviceId, long long read = 0);
 Request licenseRequest(const License& l, const std::string& deviceId, const std::string& version);
 }

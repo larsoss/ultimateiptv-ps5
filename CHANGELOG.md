@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.5 (test build)
+
+- We can leave a message for one console, for example an answer about a payment. It is shown in the menus, never over a film, and goes away
+  when you close it. Only for support, no advertising. The app sends nothing extra, only that the message has been read.
+- A console with a licence for life tells its version again when it asks for its licence. The list of devices showed an old one.
+
 ## 0.6.4 (test build)
 
 - A payment is seen at once: within a few seconds while the activation code is on the screen, and within a minute in the menus. Before, it

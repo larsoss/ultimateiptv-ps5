@@ -8,7 +8,7 @@ static void price(const Json& p, License& l) { if (p.type != Json::Object) retur
 bool License::take(const std::string& a, long long now) {
     Json j; if (!Json::parse(a, j) || j.str("code").empty()) return false;
     if (code != j.str("code")) url.clear();
-    code = j.str("code"); status = j.str("status"); ended = j.str("ended"); trialEnds = j.num("trialEnds"); paidUntil = j.num("paidUntil"); tester = yes(j, "tester"); free = yes(j, "free"); url = j.str("activateUrl", url.empty() ? SITE + "/activate?code=" + code : url);
+    code = j.str("code"); status = j.str("status"); ended = j.str("ended"); trialEnds = j.num("trialEnds"); paidUntil = j.num("paidUntil"); tester = yes(j, "tester"); free = yes(j, "free"); notice = j.num("notice"); url = j.str("activateUrl", url.empty() ? SITE + "/activate?code=" + code : url);
     price(j["prices"], *this); long long t = j.num("serverTime"); offset = t ? t - now : 0; checked = now; return true;
 }
 std::string License::save() const {
@@ -26,8 +26,9 @@ License::Status License::state(long long now) const {
 }
 int License::daysLeft(long long now) const { long long to = status == "active" ? paidUntil : trialEnds; return to ? (int)std::max(1LL, (to - now - offset + 86399999) / 86400000) : 0; }
 Request paidRequest(const License& l) { return { "GET", SITE + "/api/v1/status?code=" + urlEncode(l.code), "", {} }; }
+Request noticeRequest(const std::string& id, long long read) { return { "POST", SITE + "/api/v1/notice", "{\"deviceId\":" + Json::quote(id) + ",\"platform\":\"ps5\"" + (read ? ",\"read\":" + std::to_string(read) : "") + "}", { { "Content-Type", "application/json" } } }; }
 Request licenseRequest(const License& l, const std::string& id, const std::string& version) {
-    if (!l.code.empty() && l.status == "active" && !l.paidUntil) return { "GET", SITE + "/api/v1/status?code=" + urlEncode(l.code), "", {} };
+    if (!l.code.empty() && l.status == "active" && !l.paidUntil) return { "GET", SITE + "/api/v1/status?code=" + urlEncode(l.code) + "&v=" + urlEncode(version), "", {} };
     return { "POST", SITE + "/api/v1/register", "{\"deviceId\":" + Json::quote(id) + ",\"platform\":\"ps5\",\"kind\":\"ps5\",\"model\":\"PlayStation 5\",\"appVersion\":" + Json::quote(version) + "}", { { "Content-Type", "application/json" } } };
 }
 }

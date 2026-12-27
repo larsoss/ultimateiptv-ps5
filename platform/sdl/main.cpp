@@ -488,7 +488,7 @@ int main(int, char**) { STEP("main");
     // ---- settings
     static const std::vector<std::string> LANGS = { "nl", "en", "de", "fr", "es", "it", "pt", "pl", "tr", "ar", "ru", "uk", "sv", "da", "no", "fi", "ro", "hu", "cs", "el", "bg", "hr", "sr", "he", "ja", "ko", "zh" };
     static const std::vector<std::string> APP = { "nl", "en", "de", "fr", "es" };
-    std::string setupAddress; License license; std::string deviceId; long long licenseAt = 0, paidAt = 0; bool askingPaid = false; auto nowMs = [] { return (long long)std::time(nullptr) * 1000; };
+    std::string setupAddress; License license; std::string deviceId; long long licenseAt = 0, paidAt = 0, noticeSeen = 0, noticeAt = 0; bool askingPaid = false, askingNotice = false; Card noticeCard; auto nowMs = [] { return (long long)std::time(nullptr) * 1000; };
     license.load(readFile(folder() + "/license.json"));
     auto count = [&](size_t n) { std::string s = std::to_string(n); for (int i = (int)s.size() - 3; i > 0; i -= 3) s.insert((size_t)i, account.lang == "en" ? "," : account.lang == "fr" ? " " : "."); return s; };
     auto day = [&](long long ms) { std::time_t t = (std::time_t)(ms / 1000); std::tm l{}; localtime_r(&t, &l); char b[40]; std::snprintf(b, sizeof b, "%02d-%02d-%04d", l.tm_mday, l.tm_mon + 1, l.tm_year + 1900); return std::string(b); };
@@ -549,10 +549,24 @@ int main(int, char**) { STEP("main");
         phoneWork->post([&, l = license, st]() mutable {
             auto a = phoneWork->web()(paidRequest(l)); bool ok = a.ok() && l.take(a.body, (long long)std::time(nullptr) * 1000);
             later.post([&, l, ok, st] {
-                askingPaid = false; if (!ok || l.code != license.code || (l.status == license.status && l.paidUntil == license.paidUntil && l.trialEnds == license.trialEnds)) return;
+                askingPaid = false; if (!ok || l.code != license.code) return;
+                license.notice = l.notice; if (l.status == license.status && l.paidUntil == license.paidUntil && l.trialEnds == license.trialEnds) return;
                 bool card = app.showsCard(license.code); license = l; writeFile(folder() + "/license.json", license.save()); seeLicense(); LOG("licence: %s, seen at once", l.status.c_str());
                 if (license.state(nowMs()) == License::Active) { const std::string lang = account.lang; if (card) app.setCard(showLicense()); message = L5("Betaling ontvangen. Bedankt! Deze PS5 is geactiveerd.", "Payment received. Thank you! This PS5 is activated.", "Zahlung erhalten. Danke! Diese PS5 ist aktiviert.", "Paiement reçu. Merci ! Cette PS5 est activée.", "Pago recibido. ¡Gracias! Esta PS5 está activada."); messageUntil = SDL_GetTicks() + 8000; }
                 wake(); }); }); };
+    // A message from the maker (support, not advertising): fetched once, shown in the menus, never over a film.
+    auto askNotice = [&](long long now) {                                                                         // true: there is something to show
+        if (noticeCard.on && !watching->on() && !app.hasLetter()) { app.setLetter(noticeCard); noticeCard = {}; return true; }
+        if (askingNotice || !license.notice || license.notice == noticeSeen || now - noticeAt < 60000) return false;
+        askingNotice = true; noticeAt = now;
+        phoneWork->post([&, id = deviceId] {
+            auto a = phoneWork->web()(noticeRequest(id)); Json j; bool ok = a.ok() && Json::parse(a.body, j) && j.num("id") && !j.str("text").empty();
+            later.post([&, ok, at = ok ? j.num("id") : 0, text = ok ? j.str("text") : ""] {
+                askingNotice = false; if (!ok) return; const std::string lang = account.lang; license.notice = noticeSeen = at; LOG("a message from the maker");
+                noticeCard = {}; noticeCard.on = true; noticeCard.title = L5("Bericht van Ultimate IPTV", "Message from Ultimate IPTV", "Nachricht von Ultimate IPTV", "Message d’Ultimate IPTV", "Mensaje de Ultimate IPTV"); noticeCard.text = text;
+                noticeCard.status = L5("Sluiten", "Close", "Schließen", "Fermer", "Cerrar"); wake(); }); });
+        return false; };
+    app.onLetterClosed = [&] { phoneWork->post([&, id = deviceId, at = noticeSeen] { phoneWork->web()(noticeRequest(id, at)); }); };
     app.onWallCheck = [&] { checkLicense(); };
     {                                                                                                             // the same PS5 keeps the same licence, also after installing again
         deviceId = trim(readFile(folder() + "/device"));
@@ -792,7 +806,7 @@ int main(int, char**) { STEP("main");
         }
         if (freshNow && !started) { started = true; Play p; if (prefs.startLast && !app.walled() && !prefs.last.empty() && app.screen() == App::Menu && app.openChannel(prefs.last, p)) wanted = p; }
         if (licensed && nowMs() - licenseAt > 6 * 3600000LL) checkLicense();
-        if (licensed) checkPaid(nowMs());
+        if (licensed) { checkPaid(nowMs()); if (askNotice(nowMs())) dirty = true; }
         if (changedFilms) { match(); dirty = true; }
         if (traktLinked && !watching->on() && now - synced > 15u * 60000) { synced = now; syncTrakt(); }
         if (watching->on()) {

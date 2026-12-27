@@ -45,6 +45,8 @@ public:
     void choose(std::string id, std::string title, std::vector<std::string> names, int at, std::vector<bool> ticks = {}) { ticked = std::move(ticks); choiceFirst = 0; choiceId = std::move(id); choiceTitle = std::move(title); choices = std::move(names); choiceAt = std::max(0, at); }
     void setCard(Card c) { card = std::move(c); }
     bool showsCard(const std::string& code) const { return card.on && !code.empty() && card.code == code; }
+    /** A message from the maker, over every screen, until it is closed. */
+    void setLetter(Card c) { letter = std::move(c); } bool hasLetter() const { return letter.on; } std::function<void()> onLetterClosed;
     void tick(int i, bool on) { if (i < (int)ticked.size()) ticked[i] = on; }
     bool isTicked(int i) const { return i < (int)ticked.size() && ticked[i]; }
     /** The licence has ended: nothing else works until the card goes away. */
@@ -72,6 +74,7 @@ public:
     bool wantsQuit() const { return quit; }
     void refresh();                                                              // after watching: "continue watching" again
 private:
+    Card letter; void drawOver(Canvas&, const Card&);
     enum HitKind { HNothing, HMenu, HRail, HCats, HGroup, HChan, HPick, HTile, HButton, HEpisode, HCast, HKey, HProgram, HGuideRow, HPin, HSection, HLine, HLess, HMore, HChoice, HBack };
     struct Hit { Rect r; HitKind kind; int a, b; }; std::vector<Hit> hits; void hit(Rect r, HitKind k, int a = 0, int b = 0) { hits.push_back({ r, k, a, b }); } const Hit* at(float x, float y) const;
     void drawQr(Canvas&, const std::string&, float x, float y, float size); void index();
