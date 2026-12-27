@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.6 (test build)
+
+- A picture of its own behind the app on the home screen of the console, made with `tools/make-dds.py`.
+
 ## 0.6.5 (test build)
 
 - We can leave a message for one console, for example an answer about a payment. It is shown in the menus, never over a film, and goes away
