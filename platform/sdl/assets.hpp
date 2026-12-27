@@ -1,5 +1,5 @@
 // Files that are part of the program itself (platform/sdl/assets.S).
 #pragma once
-extern "C" { extern const char f400l[], f400l_end[], f400c[], f400c_end[], f600l[], f600l_end[], f600c[], f600c_end[], f800l[], f800l_end[], f800c[], f800c_end[]; }
+extern "C" { extern const char f400l[], f400l_end[], f400c[], f400c_end[], f600l[], f600l_end[], f600c[], f600c_end[], f800l[], f800l_end[], f800c[], f800c_end[], f400x[], f400x_end[], f400g[], f400g_end[], f400a[], f400a_end[], f600x[], f600x_end[], f600g[], f600g_end[], f600a[], f600a_end[], f800x[], f800x_end[], f800g[], f800g_end[], f800a[], f800a_end[], fsym[], fsym_end[]; }
 struct FontFile { int weight; const char *begin, *end; };
-static const FontFile FONT_FILES[] = { { 0, f400l, f400l_end }, { 0, f400c, f400c_end }, { 1, f600l, f600l_end }, { 1, f600c, f600c_end }, { 2, f800l, f800l_end }, { 2, f800c, f800c_end } };
+static const FontFile FONT_FILES[] = { { 0, f400l, f400l_end }, { 0, f400c, f400c_end }, { 1, f600l, f600l_end }, { 1, f600c, f600c_end }, { 2, f800l, f800l_end }, { 2, f800c, f800c_end }, { 0, f400x, f400x_end }, { 0, f400g, f400g_end }, { 0, f400a, f400a_end }, { 1, f600x, f600x_end }, { 1, f600g, f600g_end }, { 1, f600a, f600a_end }, { 2, f800x, f800x_end }, { 2, f800g, f800g_end }, { 2, f800a, f800a_end }, { 0, fsym, fsym_end }, { 1, fsym, fsym_end }, { 2, fsym, fsym_end } };

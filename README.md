@@ -3,7 +3,7 @@
 The PS5 version of [Ultimate IPTV](https://ultimateiptvapp.com): live TV, movies and series from **your own** playlist
 (M3U or Xtream Codes). The app contains no channels, movies or playlists.
 
-> **Status: 0.5.0, test build.** Live TV, movies and series play, with sound and subtitles. Not yet tried
+> **Status: 0.5.1, test build.** Live TV, movies and series play, with sound and subtitles. Not yet tried
 > on many streams.
 
 ![Main menu](docs/menu.png)
@@ -25,6 +25,12 @@ watched in another app that works with Trakt counts too. You need a free Trakt a
 - **Easy to set up.** Scan the QR code and fill in the playlist on your phone. No typing with a controller.
 - **Your playlist stays yours.** It goes from your device straight to your provider, not through us. No ads.
 - **PIN** for groups that are not for everyone, and a **sleep timer**.
+
+## Install
+
+You need a PS5 that runs homebrew. Download `ultimateiptv.elf` from the
+[latest release](https://github.com/larsoss/ultimateiptv-ps5/releases/latest) and send it to the console with a payload manager, or to
+port 9021. The app starts and makes its own tile on the home screen.
 
 ## Price
 
@@ -75,7 +81,7 @@ newer; with an older one the program stops at once) and build its
 [SDL2](https://github.com/ps5-payload-dev/SDL) as a static library, then:
 
 ```sh
-PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk SDL=/path/to/sdl VERSION=0.5.0 platform/ps5/build.sh
+PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk SDL=/path/to/sdl VERSION=0.5.1 platform/ps5/build.sh
 ```
 
 The player needs FFmpeg and mbedTLS: `platform/deps.sh ps5 <sources> <folder>`, then give that folder as `AV` to `build.sh`.
@@ -93,6 +99,7 @@ at `http://<address of the PS5>:8687/log`. Without a playlist the main menu show
 - PS5 payload SDK: start-up code and system libraries — GPL 3.0 or later (part of the built program, not of this repository)
 - `stb_truetype`, `stb_image`, `stb_image_write` by Sean Barrett and others — public domain / MIT
 - Inter typeface — SIL Open Font License 1.1 (`assets/fonts/OFL-Inter.txt`)
+- Noto Sans Arabic and Noto Sans Symbols 2, only the needed characters — SIL Open Font License 1.1 (`assets/fonts/OFL-Noto.txt`)
 
 ## Licence
 

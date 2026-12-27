@@ -9,6 +9,8 @@ namespace ui4 {
 std::string trim(std::string_view s);
 std::string lower(std::string_view s);                       // ASCII + Latin-1 letters in UTF-8
 bool endsWith(std::string_view s, std::string_view end);
+/** Arabic: the letters joined and in the order they are drawn, from left to right. Other text stays as it is. */
+std::string drawOrder(std::string_view s);
 uint32_t nextCodepoint(std::string_view s, size_t& i);       // advances i; 0xFFFD for broken bytes
 std::string titleKey(std::string_view title);                // "The Matrix (1999)" -> "matrix": same title, other copy
 struct Episode { int season = 0, number = 0; std::string series; };

@@ -14,6 +14,7 @@
 #include "third_party/stb_image.h"
 
 namespace ui4 {
+#include "ui/small.inc"
 std::shared_ptr<Image> (*Image::other)(const std::string&) = nullptr;
 std::shared_ptr<Image> Image::decode(const std::string& b) {
     int w, h, n;
@@ -33,8 +34,8 @@ Fonts::Fonts() = default;
 Fonts::~Fonts() = default;
 bool Fonts::load(const std::string& dir) {
     const char* w[3] = { "400", "600", "800" };
-    for (int i = 0; i < 3; i++) for (auto set : { "latin", "cyrillic" }) {
-        std::ifstream f(dir + "/inter-" + set + "-" + w[i] + ".ttf", std::ios::binary);
+    for (int i = 0; i < 3; i++) for (auto set : { "inter-latin", "inter-cyrillic", "inter-latin-ext", "inter-greek", "noto-arabic", "noto-symbols" }) {
+        std::ifstream f(dir + "/" + set + (set == std::string("noto-symbols") ? "" : std::string("-") + w[i]) + ".ttf", std::ios::binary);
         if (!add((Weight)i, std::string(std::istreambuf_iterator<char>(f), {}))) return false;
     }
     return true;
@@ -51,14 +52,26 @@ const Fonts::Glyph& Fonts::glyph(uint32_t cp, Weight w, int size) {
     uint64_t key = (uint64_t)cp << 20 | (uint64_t)size << 4 | (uint64_t)w;
     auto it = cache.find(key);
     if (it != cache.end()) return it->second;
-    Glyph g;
-    Face* f = faces[w][0].get(); int id = 0;
+    Glyph g; int how = 0;
+    // Names of channels are full of decorated letters. Raised and small ones are drawn as such, from the ordinary letter.
+    auto m = std::lower_bound(std::begin(SMALL), std::end(SMALL), cp, [](const Small& a, uint32_t b) { return a.from < b; });
+    if (m != std::end(SMALL) && m->from == cp) { cp = m->to; how = m->how; }
+    else if (cp >= 0x24B6 && cp <= 0x24E9) { cp = cp < 0x24D0 ? 'A' + cp - 0x24B6 : 'a' + cp - 0x24D0; how = 3; }
+    else if (cp >= 0xFF01 && cp <= 0xFF5E) cp -= 0xFEE0;
+    else if (cp >= 0x1D400 && cp < 0x1D6A4) { cp = (cp - 0x1D400) % 52; cp += cp < 26 ? 'A' : 'a' - 26; }
+    else if (cp >= 0x1D7CE && cp <= 0x1D7FF) cp = '0' + (cp - 0x1D7CE) % 10;
+    else if (cp >= 0x1F1E6 && cp <= 0x1F1FF) { cp = 'A' + cp - 0x1F1E6; how = 3; }                                  // flags
+    else if (cp >= 0x1F130 && cp <= 0x1F189) { uint32_t n = (cp - 0x1F130) % 32; if (n < 26) cp = 'A' + n; }        // letters in a box
+    else if (cp == 0x1F534 || cp == 0x1F535 || (cp >= 0x1F7E0 && cp <= 0x1F7E4)) cp = 0x25CF;
+    Face* f = nullptr; int id = 0;
     for (auto& x : faces[w]) if ((id = stbtt_FindGlyphIndex(&x->info, (int)cp))) { f = x.get(); break; }
-    float s = stbtt_ScaleForMappingEmToPixels(&f->info, (float)size);
+    if (!f) return cache.emplace(key, std::move(g)).first->second;                                                    // no such letter: nothing, not a box
+    float s = stbtt_ScaleForMappingEmToPixels(&f->info, (float)size) * (how == 3 ? .8f : how ? .64f : 1.f);
     int adv, lsb;
     stbtt_GetGlyphHMetrics(&f->info, id, &adv, &lsb);
     g.advance = adv * s;
     if (unsigned char* b = stbtt_GetGlyphBitmap(&f->info, s, s, id, &g.w, &g.h, &g.x, &g.y)) { g.a.assign(b, b + (size_t)g.w * g.h); stbtt_FreeBitmap(b, nullptr); }
+    if (how == 1) g.y -= (int)std::lround((float)size * .3f); else if (how == 2) g.y += (int)std::lround((float)size * .12f);
     return cache.emplace(key, std::move(g)).first->second;
 }
 float Fonts::ascent(Weight w, int size) const {
@@ -140,7 +153,7 @@ void Canvas::backdrop(const Image& im, Rect r, float op, bool page) {
         return Color{ c[0] / 255, c[1] / 255, c[2] / 255, a };
     });
 }
-float Canvas::measure(std::string_view s, int size, Fonts::Weight wt) { float x = 0; for (size_t i = 0; i < s.size();) x += fonts.glyph(nextCodepoint(s, i), wt, size).advance; return x; }
+float Canvas::measure(std::string_view in, int size, Fonts::Weight wt) { const std::string s = drawOrder(in); float x = 0; for (size_t i = 0; i < s.size();) x += fonts.glyph(nextCodepoint(s, i), wt, size).advance; return x; }
 float Canvas::text(float x, float base, std::string_view s, int size, Fonts::Weight wt, Color c, float maxW) {
     std::string cut;
     if (maxW > 0 && measure(s, size, wt) > maxW) {
@@ -148,7 +161,7 @@ float Canvas::text(float x, float base, std::string_view s, int size, Fonts::Wei
         for (size_t i = 0; i < s.size();) { used += fonts.glyph(nextCodepoint(s, i), wt, size).advance; if (used > room) break; end = i; }
         s = cut = trim(s.substr(0, end)) + "…";
     }
-    float sx = x;
+    float sx = x; const std::string v = drawOrder(s); s = v;
     for (size_t i = 0; i < s.size();) {
         const auto& g = fonts.glyph(nextCodepoint(s, i), wt, size);
         int gx = (int)std::lround(x) + g.x, gy = (int)std::lround(base) + g.y;

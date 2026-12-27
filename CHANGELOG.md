@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1 (test build)
+
+- Names of channels and groups are readable: raised letters such as ᴴᴰ and ᴿᴬᵂ, signs such as ● ✦ ★, and Turkish, Polish, Greek and
+  Arabic letters. They were boxes before.
+- First release to download on GitHub.
+
 ## 0.5.0 (test build)
 
 - Search in movies, series and channels at once, with a keyboard on the screen or from your phone.

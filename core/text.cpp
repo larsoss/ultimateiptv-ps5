@@ -1,4 +1,5 @@
 #include "core/text.hpp"
+#include <vector>
 #include <cctype>
 
 namespace ui4 {
@@ -34,6 +35,34 @@ uint32_t nextCodepoint(std::string_view s, size_t& i) {
         cp = cp << 6 | ((unsigned char)s[i++] & 0x3F);
     }
     return cp;
+}
+
+static void put(std::string& o, uint32_t c) {
+    if (c < 0x80) o += (char)c; else if (c < 0x800) { o += (char)(0xC0 | c >> 6); o += (char)(0x80 | (c & 63)); }
+    else if (c < 0x10000) { o += (char)(0xE0 | c >> 12); o += (char)(0x80 | (c >> 6 & 63)); o += (char)(0x80 | (c & 63)); } else { o += (char)(0xF0 | c >> 18); o += (char)(0x80 | (c >> 12 & 63)); o += (char)(0x80 | (c >> 6 & 63)); o += (char)(0x80 | (c & 63)); }
+}
+std::string drawOrder(std::string_view s) {
+    bool any = false; for (unsigned char c : s) if (c >= 0xD8 && c <= 0xDB) { any = true; break; }
+    if (!any) return std::string(s);
+    // first drawn form and how many: alone, end, begin, middle
+    static const struct { uint16_t c, form; uint8_t n; } F[] = { {0x621,0xFE80,1},{0x622,0xFE81,2},{0x623,0xFE83,2},{0x624,0xFE85,2},{0x625,0xFE87,2},{0x626,0xFE89,4},{0x627,0xFE8D,2},{0x628,0xFE8F,4},{0x629,0xFE93,2},{0x62A,0xFE95,4},{0x62B,0xFE99,4},{0x62C,0xFE9D,4},{0x62D,0xFEA1,4},{0x62E,0xFEA5,4},{0x62F,0xFEA9,2},{0x630,0xFEAB,2},{0x631,0xFEAD,2},{0x632,0xFEAF,2},{0x633,0xFEB1,4},{0x634,0xFEB5,4},{0x635,0xFEB9,4},{0x636,0xFEBD,4},{0x637,0xFEC1,4},{0x638,0xFEC5,4},{0x639,0xFEC9,4},{0x63A,0xFECD,4},{0x640,0x640,5},{0x641,0xFED1,4},{0x642,0xFED5,4},{0x643,0xFED9,4},{0x644,0xFEDD,4},{0x645,0xFEE1,4},{0x646,0xFEE5,4},{0x647,0xFEE9,4},{0x648,0xFEED,2},{0x649,0xFEEF,2},{0x64A,0xFEF1,4},{0x67E,0xFB56,4},{0x686,0xFB7A,4},{0x698,0xFB8A,2},{0x6A9,0xFB8E,4},{0x6AF,0xFB92,4},{0x6CC,0xFBFC,4} };
+    auto find = [](uint32_t c) -> decltype(&F[0]) { for (auto& f : F) if (f.c == c) return &f; return nullptr; };
+    std::vector<uint32_t> v; for (size_t i = 0; i < s.size();) { uint32_t c = nextCodepoint(s, i); if (c < 0x64B || c > 0x65F) v.push_back(c); }      // without vowel marks
+    auto ar = [](uint32_t c) { return c >= 0x600 && c <= 0x6FF; }; std::string o;
+    for (size_t i = 0; i < v.size();) {
+        if (!ar(v[i])) { put(o, v[i++]); continue; }
+        size_t e = i + 1; for (size_t k = e; k < v.size(); k++) { if (ar(v[k])) e = k + 1; else if (v[k] != ' ' && v[k] != '-' && v[k] != '.' && v[k] != ',' && v[k] != ':') break; }
+        std::vector<uint32_t> d;
+        for (size_t k = i; k < e; k++) {
+            auto f = find(v[k]); if (!f) { d.push_back(v[k]); continue; }
+            auto p = k > i ? find(v[k - 1]) : nullptr; auto n = k + 1 < e ? find(v[k + 1]) : nullptr; bool before = p && p->n >= 4 && f->n >= 2, after = n && f->n >= 4 && n->n >= 2;
+            if (v[k] == 0x644 && n && (v[k + 1] == 0x622 || v[k + 1] == 0x623 || v[k + 1] == 0x625 || v[k + 1] == 0x627)) { uint32_t a = v[k + 1]; d.push_back((a == 0x622 ? 0xFEF5 : a == 0x623 ? 0xFEF7 : a == 0x625 ? 0xFEF9 : 0xFEFB) + before); k++; continue; }
+            d.push_back(f->n == 5 ? f->form : f->form + (before && after ? 3 : after ? 2 : before ? 1 : 0));
+        }
+        for (size_t k = d.size(); k--;) put(o, d[k] == '(' ? ')' : d[k] == ')' ? '(' : d[k]);
+        i = e;
+    }
+    return o;
 }
 
 int yearOf(std::string_view t) {
