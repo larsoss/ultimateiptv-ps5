@@ -58,12 +58,11 @@ at `http://<address of the PS5>:8687/log`. Without a playlist the main menu show
 - `stb_truetype`, `stb_image`, `stb_image_write` by Sean Barrett and others — public domain / MIT
 - Inter typeface — SIL Open Font License 1.1 (`assets/fonts/OFL-Inter.txt`)
 
-## Rights
+## Licence
 
-`starter/` is free software under the GPL 3.0 or later (`starter/LICENSE`): it contains code from
-[ps5-payload-websrv](https://github.com/ps5-payload-dev/websrv) by John Törnblom.
-
-Everything else: copyright © 2026 Ultimate IPTV. All rights reserved. The code can be read here; there is no permission to copy, change or
-distribute it. The parts named above keep their own licences.
+Copyright © 2026 Ultimate IPTV. Free software under the GNU General Public License, version 3 or later (`LICENSE`). This is only
+about this PS5 version. `starter/` contains code from [ps5-payload-websrv](https://github.com/ps5-payload-dev/websrv) by John Törnblom,
+under the same licence. The parts named above keep their own licences. The name and logo of Ultimate IPTV are not part of the licence:
+give a changed version another name and icon.
 
 PlayStation and PS5 are trademarks of Sony Interactive Entertainment. This project is not connected with Sony.
