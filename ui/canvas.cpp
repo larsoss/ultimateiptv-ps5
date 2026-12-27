@@ -33,12 +33,16 @@ bool Fonts::load(const std::string& dir) {
     const char* w[3] = { "400", "600", "800" };
     for (int i = 0; i < 3; i++) for (auto set : { "latin", "cyrillic" }) {
         std::ifstream f(dir + "/inter-" + set + "-" + w[i] + ".ttf", std::ios::binary);
-        auto face = std::make_unique<Face>();
-        face->data.assign(std::istreambuf_iterator<char>(f), {});
-        auto p = (const unsigned char*)face->data.data();
-        if (face->data.empty() || !stbtt_InitFont(&face->info, p, stbtt_GetFontOffsetForIndex(p, 0))) return false;
-        faces[i].push_back(std::move(face));
+        if (!add((Weight)i, std::string(std::istreambuf_iterator<char>(f), {}))) return false;
     }
+    return true;
+}
+bool Fonts::add(Weight w, std::string file) {
+    auto face = std::make_unique<Face>();
+    face->data = std::move(file);
+    auto p = (const unsigned char*)face->data.data();
+    if (face->data.empty() || !stbtt_InitFont(&face->info, p, stbtt_GetFontOffsetForIndex(p, 0))) return false;
+    faces[w].push_back(std::move(face));
     return true;
 }
 const Fonts::Glyph& Fonts::glyph(uint32_t cp, Weight w, int size) {

@@ -11,11 +11,11 @@ const Color ACCENT = rgb(0xFF9A4D), DARK = rgb(0x1A0F08), WHITE = rgb(0xF6F1EC),
 constexpr float RAIL = 152, LEFT = 200;
 constexpr int COLS = 6, ROWS = 3, TILES = 7, PICK_COLS = 3, PICK_ROWS = 11, EPISODES = 5;
 const std::map<std::string, std::map<std::string, std::string>> TEXTS = {
-    { "en", { { "movies", "Movies" }, { "series", "Series" }, { "live", "Live TV" }, { "cats", "Categories" }, { "continue", "Continue watching" }, { "watch", "Watch" }, { "resume", "Continue" }, { "restart", "From the start" }, { "season", "Season" }, { "empty", "There is nothing here in your playlist" }, { "other", "Other" } } },
-    { "nl", { { "movies", "Films" }, { "series", "Series" }, { "live", "Live TV" }, { "cats", "Categorieën" }, { "continue", "Verder kijken" }, { "watch", "Kijken" }, { "resume", "Verder" }, { "restart", "Vanaf het begin" }, { "season", "Seizoen" }, { "empty", "Hier staat niets in je lijst" }, { "other", "Overig" } } },
-    { "de", { { "movies", "Filme" }, { "series", "Serien" }, { "live", "Live-TV" }, { "cats", "Kategorien" }, { "continue", "Weiterschauen" }, { "watch", "Ansehen" }, { "resume", "Weiter" }, { "restart", "Von Anfang an" }, { "season", "Staffel" }, { "empty", "Hier ist nichts in deiner Liste" }, { "other", "Sonstige" } } },
-    { "fr", { { "movies", "Films" }, { "series", "Séries" }, { "live", "TV en direct" }, { "cats", "Catégories" }, { "continue", "Continuer" }, { "watch", "Regarder" }, { "resume", "Reprendre" }, { "restart", "Depuis le début" }, { "season", "Saison" }, { "empty", "Rien ici dans ta liste" }, { "other", "Autres" } } },
-    { "es", { { "movies", "Películas" }, { "series", "Series" }, { "live", "TV en directo" }, { "cats", "Categorías" }, { "continue", "Seguir viendo" }, { "watch", "Ver" }, { "resume", "Continuar" }, { "restart", "Desde el principio" }, { "season", "Temporada" }, { "empty", "No hay nada aquí en tu lista" }, { "other", "Otros" } } } };
+    { "en", { { "movies", "Movies" }, { "series", "Series" }, { "live", "Live TV" }, { "cats", "Categories" }, { "continue", "Continue watching" }, { "watch", "Watch" }, { "resume", "Continue" }, { "restart", "From the start" }, { "season", "Season" }, { "empty", "There is nothing here in your playlist" }, { "other", "Other" }, { "setup", "Set up your playlist: on your phone or PC, open" } } },
+    { "nl", { { "movies", "Films" }, { "series", "Series" }, { "live", "Live TV" }, { "cats", "Categorieën" }, { "continue", "Verder kijken" }, { "watch", "Kijken" }, { "resume", "Verder" }, { "restart", "Vanaf het begin" }, { "season", "Seizoen" }, { "empty", "Hier staat niets in je lijst" }, { "other", "Overig" }, { "setup", "Je lijst instellen: open op je telefoon of pc" } } },
+    { "de", { { "movies", "Filme" }, { "series", "Serien" }, { "live", "Live-TV" }, { "cats", "Kategorien" }, { "continue", "Weiterschauen" }, { "watch", "Ansehen" }, { "resume", "Weiter" }, { "restart", "Von Anfang an" }, { "season", "Staffel" }, { "empty", "Hier ist nichts in deiner Liste" }, { "other", "Sonstige" }, { "setup", "Liste einrichten: am Handy oder PC öffnen" } } },
+    { "fr", { { "movies", "Films" }, { "series", "Séries" }, { "live", "TV en direct" }, { "cats", "Catégories" }, { "continue", "Continuer" }, { "watch", "Regarder" }, { "resume", "Reprendre" }, { "restart", "Depuis le début" }, { "season", "Saison" }, { "empty", "Rien ici dans ta liste" }, { "other", "Autres" }, { "setup", "Pour régler ta liste, ouvre sur ton téléphone ou PC" } } },
+    { "es", { { "movies", "Películas" }, { "series", "Series" }, { "live", "TV en directo" }, { "cats", "Categorías" }, { "continue", "Seguir viendo" }, { "watch", "Ver" }, { "resume", "Continuar" }, { "restart", "Desde el principio" }, { "season", "Temporada" }, { "empty", "No hay nada aquí en tu lista" }, { "other", "Otros" }, { "setup", "Para configurar tu lista, abre en tu móvil o PC" } } } };
 void icon(Canvas& c, int which, float x, float y, float s, Color k) {      // 0 movies, 1 series, 2 live; drawn on a 96 grid
     auto L = [&](float a, float b, float d, float e, Color q) { c.line(x + a * s, y + b * s, x + d * s, y + e * s, 6 * s, q); };
     auto B = [&](float a, float b, float w, float h, Color q) { c.border({ x + (a - 3) * s, y + (b - 3) * s, (w + 6) * s, (h + 6) * s }, 10 * s, 6 * s, q); };
@@ -79,7 +79,8 @@ void App::key(Key k) {
     switch (scr) {
         case Menu:
             if (dx) menuAt = std::clamp(menuAt + dx, 0, 2);
-            else if (k == Key::Ok) open(menuAt == 0 ? Movies : menuAt == 1 ? Shows : Live);
+            else if (k == Key::Back) quit = true;
+            else if (k == Key::Ok && (!lib.live.empty() || !lib.movies.empty() || !lib.series.empty())) open(menuAt == 0 ? Movies : menuAt == 1 ? Shows : Live);
             return;
         case Live: {
             if (k == Key::Back) { if (picking) picking = false; else scr = Menu; return; }
@@ -168,6 +169,9 @@ void App::drawMenu(Canvas& c) {
         icon(c, i, r.x + 46, r.y + 60, f ? 1.35f : 1.2f, k);
         c.text(r.x + 50, r.y + r.h - 60, t(names[i]), f ? 74 : 68, Fonts::ExtraBold, k, r.w - 80);
     }
+    if (setupStatus.empty() && setupAt.empty()) return;
+    c.text(120, 908, setupStatus, 28, Fonts::SemiBold, WHITE, 1680);
+    if (!setupAt.empty()) { float w = c.text(120, 962, t("setup") + "  ", 30, Fonts::Regular, SOFT); c.text(120 + w, 962, setupAt, 34, Fonts::ExtraBold, ACCENT); }
 }
 void App::drawLive(Canvas& c) {
     drawRail(c); clock(c, 1880);
@@ -270,5 +274,12 @@ void App::drawDetails(Canvas& c) {
         c.text(r.x, r.y + 206, e.title, 22, Fonts::SemiBold, WHITE, 300);
     }
 }
-void App::draw(Canvas& c) { background(c); switch (scr) { case Menu: drawMenu(c); break; case Live: drawLive(c); break; case Movies: case Shows: drawRows(c); break; case Details: drawDetails(c); } }
+void App::draw(Canvas& c) {
+    background(c);
+    drawScreen(c);
+    if (note.empty()) return;
+    float w = std::min(1500.f, c.measure(note, 28, Fonts::SemiBold) + 80); Rect r{ 960 - w / 2, 960, w, 72 };
+    c.shadow(r, 36, 30, rgb(0, .7f)); c.box(r, 36, rgb(0x2A211B)); c.border(r, 36, 2, rgb(0xFFFFFF, .16f)); c.text(r.x + 40, r.y + 46, note, 28, Fonts::SemiBold, WHITE, w - 80);
+}
+void App::drawScreen(Canvas& c) { switch (scr) { case Menu: drawMenu(c); break; case Live: drawLive(c); break; case Movies: case Shows: drawRows(c); break; case Details: drawDetails(c); } }
 }

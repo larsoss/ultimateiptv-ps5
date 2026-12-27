@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.1.0 (test build)
 
+- First program for the PS5: picture, controller, TV remote. Set up the playlist on a phone or PC (port 8686).
+- Playlists and pictures over http; https is still to come. Playing video is the next step.
 - Playlists: M3U (channels, movies, series by season and episode) and Xtream Codes.
 - Screens: main menu, Live TV with a categories list, movies, series, details with episodes. In English, Dutch, German,
   French and Spanish.

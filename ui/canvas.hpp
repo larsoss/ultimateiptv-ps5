@@ -17,6 +17,7 @@ class Fonts {
 public:
     enum Weight { Regular, SemiBold, ExtraBold };
     bool load(const std::string& dir);
+    bool add(Weight w, std::string fontFile);            // contents of a .ttf; latin first, then cyrillic
     struct Glyph { int w = 0, h = 0, x = 0, y = 0; float advance = 0; std::vector<uint8_t> a; };
     const Glyph& glyph(uint32_t cp, Weight w, int size);
     float ascent(Weight w, int size) const;

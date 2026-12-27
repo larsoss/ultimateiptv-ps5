@@ -1,0 +1,24 @@
+// Small HTTP/1.1 over plain sockets: fetching playlists and pictures, and the setup page for the phone. No https yet.
+#pragma once
+#include <atomic>
+#include <functional>
+#include <string>
+#include <thread>
+
+namespace ui4 {
+struct HttpAnswer { int status = 0; std::string body, error; bool ok() const { return status >= 200 && status < 300; } };
+HttpAnswer httpGet(const std::string& url, size_t maxBytes = 256u << 20, int timeoutSec = 20);
+
+/** One page at a time, for the local network. handler(method, path, body) -> {status, html}. */
+class HttpServer {
+public:
+    using Handler = std::function<HttpAnswer(const std::string& method, const std::string& path, const std::string& body)>;
+    bool start(int port, Handler h);
+    void stop();
+    ~HttpServer() { stop(); }
+private:
+    std::atomic<int> fd{ -1 }; std::thread worker;
+};
+std::string localAddress();                                  // "192.168.1.20", or empty without a network
+std::string formValue(const std::string& body, const std::string& name);     // application/x-www-form-urlencoded
+}

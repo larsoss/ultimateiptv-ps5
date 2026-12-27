@@ -26,6 +26,9 @@ public:
     enum Screen { Menu, Live, Movies, Shows, Details };
     Screen screen() const { return scr; }
     std::string focusedTitle() const;
+    void setSetup(std::string address, std::string status) { setupAt = std::move(address); setupStatus = std::move(status); }   // no playlist yet
+    void notice(std::string text) { note = std::move(text); }                    // small message; empty = gone
+    bool wantsQuit() const { return quit; }
     void refresh();                                                              // after watching: "continue watching" again
 private:
     struct Tile { int movie = -1, series = -1; float progress = 0; };
@@ -35,7 +38,7 @@ private:
     void pickGroup(int g);
     void openDetails(Tile t, Screen from);
     void playCurrent(bool fromStart);
-    void drawMenu(Canvas&); void drawLive(Canvas&); void drawRows(Canvas&); void drawDetails(Canvas&); void drawRail(Canvas&); void drawPicker(Canvas&);
+    void drawScreen(Canvas&); void drawMenu(Canvas&); void drawLive(Canvas&); void drawRows(Canvas&); void drawDetails(Canvas&); void drawRail(Canvas&); void drawPicker(Canvas&);
     void background(Canvas&); void clock(Canvas&, float right);
     void poster(Canvas&, const Tile&, Rect, bool focused);
     std::string t(const char* key) const;
@@ -43,7 +46,7 @@ private:
 
     Services svc; Library lib; std::string lang = "en";
     Screen scr = Menu, back = Menu;
-    int menuAt = 0;
+    int menuAt = 0; std::string setupAt, setupStatus, note; bool quit = false;
     std::vector<std::string> groups; std::vector<std::vector<int>> inGroup; int group = 0, chan = 0, chanRow = 0; bool onGroups = false, picking = false; int pick = 0;
     std::vector<Row> rows; int row = 0;
     Tile cur; int button = 0, episode = 0, epFirst = 0; bool onEpisodes = false;
