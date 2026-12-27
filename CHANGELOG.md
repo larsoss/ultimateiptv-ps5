@@ -12,6 +12,7 @@
 - Sleep timer, in the menu for sound and subtitles. The sound fades in the last minute; any button keeps it on.
 - PIN for groups. Groups for adults are protected at once; they are nowhere in the app until the PIN is given.
 - Take something out of "Continue watching".
+- The app is free for 3 days on a PS5 and paid after that. The licence screen has the QR code to pay.
 - The bar on the left can be reached with the arrows, and has search and the TV guide.
 
 ## 0.4.0 (test build)

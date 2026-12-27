@@ -26,6 +26,11 @@ watched in another app that works with Trakt counts too. You need a free Trakt a
 - **Your playlist stays yours.** It goes from your device straight to your provider, not through us. No ads.
 - **PIN** for groups that are not for everyone, and a **sleep timer**.
 
+## Price
+
+Free for 3 days with everything. After that 6 months for €3.99, 1 year for €5.99 or €19.99 for life, for one PS5. Nothing renews by itself.
+The price is for the ready-made app and the licence service; the code stays free software (see Licence).
+
 ## Buttons
 
 | Button | What |
