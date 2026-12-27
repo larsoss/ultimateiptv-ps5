@@ -7,7 +7,8 @@
 
 namespace ui4 {
 struct HttpAnswer { int status = 0; std::string body, error; bool ok() const { return status >= 200 && status < 300; } };
-HttpAnswer httpGet(const std::string& url, size_t maxBytes = 256u << 20, int timeoutSec = 20);
+/** timeoutSec: how long the server may be silent; big playlists take a while to make. stop: gives up at once when it becomes true. */
+HttpAnswer httpGet(const std::string& url, size_t maxBytes = 256u << 20, int timeoutSec = 90, const std::atomic<bool>* stop = nullptr);
 
 /** One page at a time, for the local network. handler(method, path, body) -> {status, html}. */
 class HttpServer {

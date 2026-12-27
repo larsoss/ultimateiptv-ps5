@@ -41,6 +41,7 @@ int main() {
     Xtream x("srv:80/get.php?x=1", "a b", "p&w", server); Library xl; std::string err;
     CHECK(x.load(xl, err)); CHECK(xl.live[0].group == "NL" && xl.live[0].url == "http://srv:80/live/a%20b/p%26w/7.ts"); CHECK(xl.movies[0].url == "http://srv:80/movie/a%20b/p%26w/9.mkv" && xl.movies[0].group == "Films");
     CHECK(x.loadEpisodes(xl.series[0], err)); CHECK(xl.series[0].episodes.size() == 3 && xl.series[0].episodes[0].id == "x:e11" && xl.series[0].episodes[2].season == 2);
+    { std::string S, U, P; CHECK(xtreamLink("http://h:80/get.php?username=a%20b&password=p+w&type=m3u_plus&output=ts", S, U, P) && S == "http://h:80/get.php" && U == "a b" && P == "p+w"); CHECK(!xtreamLink("http://h/list.m3u?username=a&password=b", S, U, P) && !xtreamLink("http://h/get.php?username=a", S, U, P)); }
     Xtream down("srv", "a", "b", [](const std::string&, bool& ok) { ok = false; return std::string(); }); CHECK(!down.load(xl, err) && !err.empty());
     // watched
     History h; Series s; s.title = "MobLand"; for (int n = 1; n <= 3; n++) s.episodes.push_back({ "e" + std::to_string(n), "", "", 1, n });

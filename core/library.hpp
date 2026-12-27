@@ -3,6 +3,7 @@
 #include <functional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 namespace ui4 {
@@ -28,12 +29,17 @@ class Xtream {
 public:
     Xtream(std::string server, std::string user, std::string pass, HttpGet get);
     bool load(Library& out, std::string& error);                        // channels, movies, series (without episodes)
+    bool loadLive(Library& out, std::string& error);
+    void loadFilms(Library& out);
     bool loadEpisodes(Series& s, std::string& error);
 private:
     std::string api(const std::string& action) const;
     bool fetch(const std::string& action, struct Json& out, std::string& error);
+    std::unordered_map<std::string, std::string> names(const char* action);
     std::string base, user, pass;
     HttpGet get;
 };
+/** A playlist link of an Xtream server (…/get.php?username=…&password=…): those servers answer much faster over their API. */
+bool xtreamLink(const std::string& url, std::string& server, std::string& user, std::string& pass);
 std::string urlEncode(std::string_view s);
 }

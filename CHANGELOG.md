@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.4 (test build)
+
+- A playlist link of an Xtream server (`get.php?username=…`) is now read over the API of that server, which answers in seconds. If
+  that does not work, the app still reads the playlist itself.
+- Channels appear first; movies and series follow while you can already look around.
+- Servers may take up to 90 seconds to answer. Before, the app gave up after 10.
+
 ## 0.1.3 (test build)
 
 - First version that opens on a real PS5 (firmware 14.42): full screen at 1920x1080, with the controller.

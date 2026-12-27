@@ -35,6 +35,7 @@ void App::setLibrary(Library l) {
     for (int i = 0; i < (int)lib.live.size(); i++) inGroup[at[lib.live[i].group]].push_back(i);
     pickGroup(0);
 }
+void App::setFilms(std::vector<Movie> m, std::vector<Series> s) { lib.movies = std::move(m); lib.series = std::move(s); refresh(); }
 void App::pickGroup(int g) { group = g; chan = chanRow = 0; }
 void App::open(Screen s) { scr = s; if (s == Movies || s == Shows) { buildRows(s == Shows); row = 0; } if (s == Live) { onGroups = false; picking = false; } }
 void App::refresh() { if (scr == Movies || scr == Shows) { int r = row; buildRows(scr == Shows); row = std::min(r, std::max(0, (int)rows.size() - 1)); } }

@@ -60,7 +60,7 @@ bool dechunk(const std::string& in, std::string& out) {
     }
 }
 }
-HttpAnswer httpGet(const std::string& address, size_t maxBytes, int timeout) {
+HttpAnswer httpGet(const std::string& address, size_t maxBytes, int timeout, const std::atomic<bool>* stop) {
     std::string url = trim(address); HttpAnswer a;
     for (int hop = 0; hop < 6; hop++) {
         a = HttpAnswer();
@@ -77,7 +77,9 @@ HttpAnswer httpGet(const std::string& address, size_t maxBytes, int timeout) {
         std::string data; char buf[65536]; size_t head = std::string::npos, length = std::string::npos; bool chunked = false, closed = false;
         while (true) {
             if (head != std::string::npos && length != std::string::npos && data.size() >= head + length) break;
-            ssize_t n = ::recv(s.fd, buf, sizeof buf, 0);
+            int ready = 0;
+            for (int i = 0; i < timeout * 4 && !ready && !(stop && *stop); i++) { pollfd p{ s.fd, POLLIN, 0 }; ready = ::poll(&p, 1, 250); }
+            ssize_t n = ready > 0 ? ::recv(s.fd, buf, sizeof buf, 0) : -1;
             if (n < 0) { a.error = "the server stopped answering"; return a; }
             if (!n) { closed = true; break; }
             data.append(buf, (size_t)n);

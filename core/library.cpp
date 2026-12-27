@@ -86,6 +86,30 @@ Library parseM3u(std::string_view text) {
     return lib;
 }
 
+bool xtreamLink(const std::string& url, std::string& server, std::string& user, std::string& pass) {
+    size_t q = url.find('?');
+    if (q == std::string::npos || !endsWith(lower(url.substr(0, q)), "/get.php")) return false;
+    auto value = [&](const std::string& name) {
+        for (size_t i = q + 1; i < url.size();) {
+            size_t e = std::min(url.find('&', i), url.size());
+            if (url.compare(i, name.size() + 1, name + "=") == 0) {
+                std::string r;
+                for (size_t k = i + name.size() + 1; k < e; k++) {
+                    if (url[k] == '%' && k + 2 < e && std::isxdigit((unsigned char)url[k + 1]) && std::isxdigit((unsigned char)url[k + 2])) { r += (char)std::strtol(url.substr(k + 1, 2).c_str(), nullptr, 16); k += 2; }
+                    else r += url[k];
+                }
+                return r;
+            }
+            i = e + 1;
+        }
+        return std::string();
+    };
+    std::string u = value("username"), p = value("password");
+    if (u.empty() || p.empty()) return false;
+    server = url.substr(0, q); user = u; pass = p;
+    return true;
+}
+
 Xtream::Xtream(std::string server, std::string u, std::string p, HttpGet g) : base(trim(server)), user(std::move(u)), pass(std::move(p)), get(std::move(g)) {
     if (base.find("://") == std::string::npos) base = "http://" + base;
     size_t path = base.find('/', base.find("://") + 3);
@@ -101,20 +125,30 @@ bool Xtream::fetch(const std::string& action, Json& out, std::string& error) {
     if (!Json::parse(body, out)) { error = "the server sent something that is not a list"; return false; }
     return true;
 }
+std::unordered_map<std::string, std::string> Xtream::names(const char* action) {
+    std::unordered_map<std::string, std::string> r; Json j; std::string e;
+    if (fetch(action, j, e)) for (auto& c : j.items) r[c.str("category_id")] = c.str("category_name");
+    return r;
+}
 bool Xtream::load(Library& lib, std::string& error) {
-    auto names = [&](const char* action) {
-        std::unordered_map<std::string, std::string> r; Json j; std::string e;
-        if (fetch(action, j, e)) for (auto& c : j.items) r[c.str("category_id")] = c.str("category_name");
-        return r;
-    };
+    if (!loadLive(lib, error)) return false;
+    loadFilms(lib);
+    return true;
+}
+bool Xtream::loadLive(Library& lib, std::string& error) {
     std::string auth = "/" + urlEncode(user) + "/" + urlEncode(pass) + "/";
     Json j;
     if (!fetch("get_live_streams", j, error)) return false;
     auto cats = names("get_live_categories");
     for (auto& x : j.items) lib.live.push_back({ x.str("name"), cats[x.str("category_id")], x.str("stream_icon"), x.str("epg_channel_id"), base + "/live" + auth + x.str("stream_id") + ".ts" });
-    std::string e;
+    lib.epgUrl = base + "/xmltv.php?username=" + urlEncode(user) + "&password=" + urlEncode(pass);
+    return true;
+}
+void Xtream::loadFilms(Library& lib) {
+    std::string auth = "/" + urlEncode(user) + "/" + urlEncode(pass) + "/", e;
+    Json j;
     if (fetch("get_vod_streams", j, e)) {
-        cats = names("get_vod_categories");
+        auto cats = names("get_vod_categories");
         for (auto& x : j.items) {
             std::string id = x.str("stream_id"), n = x.str("name");
             int y = yearOf(n);
@@ -122,11 +156,9 @@ bool Xtream::load(Library& lib, std::string& error) {
         }
     }
     if (fetch("get_series", j, e)) {
-        cats = names("get_series_categories");
+        auto cats = names("get_series_categories");
         for (auto& x : j.items) { std::string n = x.str("name"); lib.series.push_back({ x.str("series_id"), withoutYear(n), cats[x.str("category_id")], x.str("cover"), yearOf(n), {}, false }); }
     }
-    lib.epgUrl = base + "/xmltv.php?username=" + urlEncode(user) + "&password=" + urlEncode(pass);
-    return true;
 }
 bool Xtream::loadEpisodes(Series& s, std::string& error) {
     Json j;

@@ -99,7 +99,7 @@ int main(int, char**) {
     for (auto& f : FONT_FILES) if (!fonts.add((Fonts::Weight)f.weight, std::string(f.begin, f.end))) { LOG("font %d missing", f.weight); return 1; }
 
     std::mutex m;                                                             // everything below up to "threads"
-    Account account = readAccount(); std::string status; std::unique_ptr<Library> fresh; int job = 0;
+    Account account = readAccount(), viaApi; std::string status; std::unique_ptr<Library> fresh, films; int job = 0; bool loadingFilms = false; std::atomic<bool> giveUp{ false };
     if (account.lang.empty()) account.lang = "nl";
     std::thread loader;
     Pictures pictures(WAKE);
@@ -112,15 +112,23 @@ int main(int, char**) {
     app.history.load(readFile(folder() + "/history.json"));
 
     auto load = [&] {                                                         // on its own thread: the screens keep working
-        if (loader.joinable()) loader.join();
-        Account a; int mine; { std::lock_guard l(m); a = account; mine = ++job; status = a.empty() ? "" : a.lang == "nl" ? "Je lijst wordt geladen…" : "Loading your playlist…"; }
+        giveUp = true; if (loader.joinable()) loader.join(); giveUp = false;
+        Account a; int mine; { std::lock_guard l(m); a = account; mine = ++job; loadingFilms = false; films.reset(); status = a.empty() ? "" : a.lang == "nl" ? "Je lijst wordt geladen…" : "Loading your playlist…"; }
         if (a.empty()) return;
         loader = std::thread([&, a, mine] {
             auto lib = std::make_unique<Library>(); std::string error; Uint32 t = SDL_GetTicks();
-            if (a.xtream()) { Xtream x(a.server, a.user, a.pass, [](const std::string& u, bool& ok) { auto r = httpGet(u); ok = r.ok(); return r.body; }); x.load(*lib, error); }
-            else { auto r = httpGet(a.url); if (r.ok()) { *lib = parseM3u(r.body); if (lib->live.empty() && lib->movies.empty() && lib->series.empty()) error = "no channels in this list"; } else error = r.error; }
+            Account x = a; bool link = !a.xtream() && xtreamLink(a.url, x.server, x.user, x.pass), api = false;
+            Xtream server(x.server, x.user, x.pass, [&](const std::string& u, bool& ok) { auto r = httpGet(u, 256u << 20, 90, &giveUp); ok = r.ok(); return r.body; });
+            if (x.xtream()) { api = server.loadLive(*lib, error); if (api && link && lib->live.empty()) api = false; }
+            if (!api && link) { LOG("the API did not answer, reading the playlist: %s", error.c_str()); error.clear(); *lib = Library(); }
+            if (!api && !a.xtream()) { auto r = httpGet(a.url, 256u << 20, 90, &giveUp); if (r.ok()) { *lib = parseM3u(r.body); if (lib->live.empty() && lib->movies.empty() && lib->series.empty()) error = "no channels in this list"; } else error = r.error; }
             LOG("list: %zu channels, %zu movies, %zu series in %u ms %s", lib->live.size(), lib->movies.size(), lib->series.size(), SDL_GetTicks() - t, error.c_str());
-            { std::lock_guard l(m); if (mine != job) return; status = error.empty() ? "" : (a.lang == "nl" ? "Je lijst laden lukt niet: " : "Your playlist did not load: ") + error; if (error.empty()) fresh = std::move(lib); }
+            { std::lock_guard l(m); if (mine != job) return; status = error.empty() ? "" : (a.lang == "nl" ? "Je lijst laden lukt niet: " : "Your playlist did not load: ") + error; if (error.empty()) { fresh = std::move(lib); viaApi = api ? x : Account(); loadingFilms = api; } }
+            wake();
+            if (!api) return;
+            auto more = std::make_unique<Library>(); server.loadFilms(*more);
+            LOG("list: %zu movies, %zu series after %u ms", more->movies.size(), more->series.size(), SDL_GetTicks() - t);
+            { std::lock_guard l(m); if (mine != job) return; films = std::move(more); loadingFilms = false; }
             wake();
         });
     };
@@ -141,7 +149,7 @@ int main(int, char**) {
     LOG("setup page: %s", address.empty() ? "not available" : address.c_str());
 
     Canvas canvas(1920, 1080, fonts);
-    std::set<SDL_JoystickID> open; bool dirty = true, run = true, have = false; int minute = -1;
+    std::set<SDL_JoystickID> open; bool dirty = true, run = true, have = false, waiting = false; int minute = -1;
     Key held = Key::Ok; bool repeat = false; Uint32 next = 0; int axis[2] = { 0, 0 };
     auto press = [&](Key k, bool moves) { app.key(k); dirty = true; held = k; repeat = moves; next = SDL_GetTicks() + 420; };
     while (run && !app.wantsQuit()) {
@@ -170,11 +178,13 @@ int main(int, char**) {
         if (again) { load(); dirty = true; }
         {
             std::lock_guard l(m);
-            if (fresh) { app.setLibrary(std::move(*fresh)); fresh.reset(); have = true; xtream = account.xtream() ? std::make_unique<Xtream>(account.server, account.user, account.pass, [](const std::string& u, bool& ok) { auto r = httpGet(u, 32u << 20, 10); ok = r.ok(); return r.body; }) : nullptr; }
+            if (fresh) { app.setLibrary(std::move(*fresh)); fresh.reset(); have = true; xtream = viaApi.xtream() ? std::make_unique<Xtream>(viaApi.server, viaApi.user, viaApi.pass, [](const std::string& u, bool& ok) { auto r = httpGet(u, 32u << 20, 10); ok = r.ok(); return r.body; }) : nullptr; }
+            if (films && have) { app.setFilms(std::move(films->movies), std::move(films->series)); films.reset(); }
+            waiting = loadingFilms;
             app.setLanguage(account.lang); app.setSetup(have && status.empty() ? "" : address, status);
         }
         if (messageUntil && (Sint32)(now - messageUntil) >= 0) { message.clear(); messageUntil = 0; dirty = true; }
-        app.notice(message);
+        app.notice(message.empty() && waiting ? (account.lang == "nl" ? "Films en series worden geladen…" : "Loading movies and series…") : message);
         int mi = (int)(std::time(nullptr) / 60); if (mi != minute) { minute = mi; dirty = true; }
         if (!dirty) continue;
         dirty = false; app.draw(canvas);
@@ -188,7 +198,7 @@ int main(int, char**) {
         if (SDL_UpdateWindowSurface(win)) { LOG("showing the picture: %s", SDL_GetError()); return 1; }
     }
     LOG("closing"); writeFile(folder() + "/history.json", app.history.save());
-    server.stop(); { std::lock_guard l(m); job++; } if (loader.joinable()) loader.join();
+    server.stop(); { std::lock_guard l(m); job++; } giveUp = true; if (loader.joinable()) loader.join();
     SDL_Quit();
     LOG("closed");
 #ifdef __PROSPERO__

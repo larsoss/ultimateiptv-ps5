@@ -19,6 +19,7 @@ public:
     };
     App(Services s) : svc(std::move(s)) {}
     void setLibrary(Library l);
+    void setFilms(std::vector<Movie> movies, std::vector<Series> series);   // the channels stay as they are
     void setLanguage(const std::string& code);
     void key(Key k);
     void draw(Canvas& c);
