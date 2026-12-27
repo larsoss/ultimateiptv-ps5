@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 (test build)
+
+- Works with firmware 14.42: built with the newest SDK. Before, the program stopped at once.
+- Opens as a normal full-screen app instead of in the background, with its own tile on the home screen.
+- Logs can be read on a PC (port 8687).
+
 ## 0.1.0 (test build)
 
 - First program for the PS5: picture, controller, TV remote. Set up the playlist on a phone or PC (port 8686).

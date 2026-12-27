@@ -17,6 +17,9 @@
 #include <set>
 #include <sys/stat.h>
 using namespace ui4;
+#ifdef __PROSPERO__
+extern "C" int sceSystemServiceLoadExec(const char*, const char**);
+#endif
 
 static std::string folder() { const char* d = std::getenv("ULTIMATEIPTV_DATA"); return d ? d : "/data/ultimateiptv"; }
 static FILE* logFile = nullptr;
@@ -187,5 +190,9 @@ int main(int, char**) {
     LOG("closing"); writeFile(folder() + "/history.json", app.history.save());
     server.stop(); { std::lock_guard l(m); job++; } if (loader.joinable()) loader.join();
     SDL_Quit();
+    LOG("closed");
+#ifdef __PROSPERO__
+    sceSystemServiceLoadExec("exit", nullptr);                                  // back to the home screen
+#endif
     return 0;
 }
