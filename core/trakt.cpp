@@ -130,8 +130,27 @@ bool Trakt::details(const Title& t, const std::string& lang, TitleInfo& d, bool 
         double im = std::atof(j["imdb"].str("rating").c_str()), tr = j["trakt"].num("votes") >= 20 ? std::atof(j["trakt"].str("rating").c_str()) : 0, v = im > 0 ? im : tr;
         if (v > 0) { char b[16]; std::snprintf(b, sizeof b, "%.1f", v); d.rating = b; d.ratingFrom = im > 0 ? "IMDb" : "Trakt"; } }
     if (auto q = call("GET", at + "/people?extended=images", "", false); q.ok() && Json::parse(q.body, j) && !j["cast"].items.empty()) {
-        d.cast.clear(); for (auto& x : j["cast"].items) { if (d.cast.size() >= 8) break; auto& p = x["person"]; auto& h = p["images"]["headshot"].items; std::string u = h.empty() ? "" : https(h[0].text); if (size_t m = u.find("/medium/"); m != std::string::npos) u.replace(m, 8, "/thumb/"); d.cast.push_back({ p.str("name"), x["characters"].items.empty() ? x.str("character") : x["characters"].items[0].text, u }); } }
+        d.cast.clear(); for (auto& x : j["cast"].items) { if (d.cast.size() >= 8) break; auto& p = x["person"]; auto& h = p["images"]["headshot"].items; std::string u = h.empty() ? "" : https(h[0].text); if (size_t m = u.find("/medium/"); m != std::string::npos) u.replace(m, 8, "/thumb/"); d.cast.push_back({ p.str("name"), x["characters"].items.empty() ? x.str("character") : x["characters"].items[0].text, u, p["ids"].str("slug", p["ids"].str("trakt")) }); } }
     d.full = true; return true;
+}
+bool Trakt::favorites(std::vector<Liked>& out) {
+    if (!fresh()) return false; out.clear();
+    for (bool movie : { true, false }) { Json j; auto r = call("GET", API + "/sync/favorites/" + (movie ? "movies" : "shows") + "?limit=1000", "", true); if (!r.ok() || !Json::parse(r.body, j) || j.type != Json::Array) return false; for (auto& x : j.items) { auto& t = x[movie ? "movie" : "show"]; if (long long n = t["ids"].num("trakt")) out.push_back({ movie, n, t.str("title"), (int)t.num("year") }); } }
+    return true;
+}
+int Trakt::like(bool on, const std::vector<Liked>& l) {
+    if (!fresh()) return 0; std::string m, s; for (auto& x : l) { auto& o = x.movie ? m : s; o += (o.empty() ? "" : ",") + std::string("{\"ids\":{\"trakt\":") + std::to_string(x.id) + "}}"; }
+    return call("POST", API + "/sync/favorites" + (on ? "" : "/remove"), "{\"movies\":[" + m + "],\"shows\":[" + s + "]}", true).status;
+}
+std::vector<Trakt::Role> Trakt::roles(const std::string& p) {
+    std::vector<Role> o; for (bool movie : { true, false }) { Json j; auto r = call("GET", API + "/people/" + urlEncode(p) + (movie ? "/movies" : "/shows"), "", false); if (r.ok() && Json::parse(r.body, j)) for (auto& x : j["cast"].items) { auto& t = x[movie ? "movie" : "show"]; if (!t.str("title").empty()) o.push_back({ movie, t.str("title"), (int)t.num("year") }); } }
+    return o;
+}
+std::vector<Trakt::Review> Trakt::reviews(const Title& t) {
+    std::vector<Review> o; long long n = find(t); Json j; if (!n) return o;
+    auto r = call("GET", API + (t.season < 0 ? "/movies/" : "/shows/") + std::to_string(n) + "/comments/likes?limit=30", "", false);
+    if (r.ok() && Json::parse(r.body, j)) for (auto& x : j.items) { Review v{ x["user"].str("name", x["user"].str("username")), trim(x.str("comment")), (int)x.num("user_rating", x["user_stats"].num("rating")), (int)x.num("likes"), x["spoiler"].text == "true" }; if (v.who.empty()) v.who = x["user"].str("username"); if (!v.text.empty()) o.push_back(v); }
+    return o;
 }
 bool Trakt::watched(Watched& w, int limit) {
     if (!fresh()) return false;

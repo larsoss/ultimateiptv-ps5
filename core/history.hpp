@@ -2,6 +2,7 @@
 #pragma once
 #include "core/library.hpp"
 #include <algorithm>
+#include <ctime>
 #include <map>
 
 namespace ui4 {
@@ -22,6 +23,11 @@ public:
     void setSeen(const std::string& id, long long at);          // seen somewhere else; never overwrites something newer
     void setElsewhere(const std::string& id, double pos, double dur, long long at);
     bool knows(const std::string& id) const { return marks.count(id); }
+    void forget(const std::string& id) { marks.erase(id); }
+    void stopAt(const std::string& id) { auto i = marks.find(id); if (i != marks.end() && !i->second.seen) marks.erase(i); }
+    /** Out of "continue watching", until something of it is watched again. */
+    void dismiss(const std::string& series) { marks["gone:" + series] = { 0, 0, (long long)std::time(nullptr), false }; }
+    bool dismissed(const Series& s) const { auto i = marks.find("gone:" + s.id); return i != marks.end() && i->second.at >= lastWatched(s); }
     std::string save() const;
     bool load(std::string_view json);
 private:

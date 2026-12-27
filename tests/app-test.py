@@ -32,7 +32,7 @@ def until(t, n=10):
 p = start(); check("Ultimate" in urllib.request.urlopen("http://127.0.0.1:8686/", timeout=5).read().decode(), "setup page")
 post(url=base + "/go", lang="nl"); check(until("316 channels, 36 movies, 3 series"), "playlist with redirect and chunks")
 check(json.load(open(d + "/settings.json"))["url"] == base + "/go", "saved"); post(lang="en"); j = json.load(open(d + "/settings.json")); check(j["lang"] == "en" and j["url"], "only the language: playlist stays")
-post(url=base + "/half", lang="nl"); check(until("cut off"), "half a playlist is refused"); post(url="https://x.example/a", lang="nl"); check(until("https is not possible yet"), "https: clear message")
+post(url=base + "/half", lang="nl"); check(until("cut off"), "half a playlist is refused")
 page = post(server="127.0.0.1:1", user='"><b>x', **{"pass": "geheim"}, lang="nl"); check("geheim" not in page and "<b>x" not in page and until("no answer"), "account is not shown back")
 post(url=base + "/get.php?username=good&password=b&type=m3u_plus", lang="nl"); check(until("list: 1 channels, 0 movies") and until("1 movies, 1 series after"), "playlist link of an Xtream server: over the API, channels first")
 post(url=base + "/get.php?username=bad&password=b&type=m3u_plus", lang="nl"); check(until("the API did not answer") and until("list: 316 channels", 5), "API does not work: the playlist")

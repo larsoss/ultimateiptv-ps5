@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.0 (test build)
+
+- Search in movies, series and channels at once, with a keyboard on the screen or from your phone.
+- Favourites with the square button or on the page of a title. Movies and series are the same as on Trakt, both ways. Favourite channels
+  are a group of their own.
+- TV guide with a timeline, and what is on now on every channel and while watching.
+- Watching back, for channels where the provider keeps the programmes. Jumping goes per minute.
+- Choose an actor to see what else of them is in your playlist.
+- Reviews of Trakt, with a warning when something is given away.
+- Sleep timer, in the menu for sound and subtitles. The sound fades in the last minute; any button keeps it on.
+- PIN for groups. Groups for adults are protected at once; they are nowhere in the app until the PIN is given.
+- Take something out of "Continue watching".
+- The bar on the left can be reached with the arrows, and has search and the TV guide.
+
 ## 0.4.0 (test build)
 
 - The picture of a movie or series behind the title, with the length, genre and rating. Its page has the description, the IMDb rating

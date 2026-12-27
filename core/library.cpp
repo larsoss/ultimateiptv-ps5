@@ -76,7 +76,7 @@ Library parseM3u(std::string_view text) {
         if (g.empty()) g = group;
         if (name.empty()) name = attr(info, "tvg-name");
         Episode ep;
-        if (!isFile(line)) lib.live.push_back({ name, g, logo, attr(info, "tvg-id"), line });
+        if (!isFile(line)) lib.live.push_back({ name, g, logo, attr(info, "tvg-id"), line, 0 });
         else if (parseEpisode(name, ep)) {
             auto at = seriesAt.emplace(titleKey(ep.series), lib.series.size());
             if (at.second) lib.series.push_back({ "m3u:" + titleKey(ep.series), withoutYear(ep.series), g, logo, yearOf(ep.series), {}, true });
@@ -142,7 +142,7 @@ bool Xtream::loadLive(Library& lib, std::string& error) {
     Json j;
     if (!fetch("get_live_streams", j, error)) return false;
     auto cats = names("get_live_categories");
-    for (auto& x : j.items) lib.live.push_back({ x.str("name"), cats[x.str("category_id")], x.str("stream_icon"), x.str("epg_channel_id"), base + "/live" + auth + x.str("stream_id") + ".ts" });
+    for (auto& x : j.items) lib.live.push_back({ x.str("name"), cats[x.str("category_id")], x.str("stream_icon"), x.str("epg_channel_id"), base + "/live" + auth + x.str("stream_id") + ".ts", x.num("tv_archive") ? std::max(1, (int)x.num("tv_archive_duration", 1)) : 0 });
     lib.epgUrl = base + "/xmltv.php?username=" + urlEncode(user) + "&password=" + urlEncode(pass);
     return true;
 }
@@ -163,12 +163,17 @@ void Xtream::loadFilms(Library& lib) {
     }
 }
 std::string wideTmdb(std::string u) { size_t p = u.find("image.tmdb.org/t/p/"); if (p != std::string::npos) { p += 19; size_t e = u.find('/', p); if (e != std::string::npos) u.replace(p, e - p, "w1280"); } return u; }
+bool Xtream::loadGuide(const std::string& u, bool all, Programs& out) {
+    size_t s = u.rfind('/'), d = u.rfind('.'); if (s == std::string::npos) return false; std::string id = u.substr(s + 1, d != std::string::npos && d > s ? d - s - 1 : std::string::npos), e; Json j;
+    if (!fetch(all ? "get_simple_data_table&stream_id=" + id : "get_short_epg&stream_id=" + id + "&limit=4", j, e)) return false;
+    out = parseEpg(j); return true;
+}
 bool Xtream::loadDetails(bool series, const std::string& id, TitleInfo& d) {
     Json j; std::string e; if (!fetch(series ? "get_series_info&series_id=" + urlEncode(id) : "get_vod_info&vod_id=" + urlEncode(id), j, e)) return false;
     auto& i = j["info"]; auto first = [](const Json& x) { std::string u = x.type == Json::Array ? (x.items.empty() ? "" : x.items[0].text) : x.text; return u.rfind("http", 0) == 0 ? u : u.size() > 5 && u[0] == '/' ? "https://image.tmdb.org/t/p/w1280" + u : std::string(); };
     d.plot = i.str("plot", i.str("description")); d.genre = i.str("genre"); d.backdrop = wideTmdb(first(i["backdrop_path"])); d.minutes = (int)i.num("duration_secs") / 60; if (d.minutes <= 0) d.minutes = (int)i.num("episode_run_time");
     double r = std::atof(i.str("rating").c_str()); if (r > 0 && r <= 10) { char b[16]; std::snprintf(b, sizeof b, "%.1f", r); d.rating = b; }
-    std::string c = i.str("cast", i.str("actors")); for (size_t k = 0; k < c.size() && d.cast.size() < 8;) { size_t n = std::min(c.find(',', k), c.size()); std::string x = trim(c.substr(k, n - k)); if (!x.empty()) d.cast.push_back({ x, "", "" }); k = n + 1; }
+    std::string c = i.str("cast", i.str("actors")); for (size_t k = 0; k < c.size() && d.cast.size() < 8;) { size_t n = std::min(c.find(',', k), c.size()); std::string x = trim(c.substr(k, n - k)); if (!x.empty()) d.cast.push_back({ x, "", "", "" }); k = n + 1; }
     return true;
 }
 bool Xtream::loadEpisodes(Series& s, std::string& error) {

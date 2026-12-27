@@ -12,7 +12,7 @@ int main(int n, char** v) {
     if (n < 3) return std::puts("snapshot <list.m3u> <folder> [language]"), 2;
     Fonts fonts; if (!fonts.load("assets/fonts")) return std::puts("fonts missing"), 1;
     std::unordered_map<std::string, std::shared_ptr<Image>> pics;
-    App a({ [&](const std::string& u) { auto i = pics.find(u); return i != pics.end() ? i->second : pics[u] = Image::decode(readFile(u)); }, nullptr, nullptr, nullptr, nullptr, [] { return 20LL * 3600 + 41 * 60; } });
+    App a({ [&](const std::string& u) { auto i = pics.find(u); return i != pics.end() ? i->second : pics[u] = Image::decode(readFile(u)); }, nullptr, nullptr, nullptr, nullptr, nullptr, [] { return 20LL * 3600 + 41 * 60; }, nullptr });
     if (n > 3) a.setLanguage(v[3]);
     Library l = parseM3u(readFile(v[1])); std::printf("%zu channels, %zu movies, %zu series\n", l.live.size(), l.movies.size(), l.series.size());
     if (!l.series.empty()) { auto& e = l.series[0].episodes; a.history.setPosition(e[0].id, 2690, 2700, 9); if (e.size() > 1) a.history.setPosition(e[1].id, 900, 2700, 10); }

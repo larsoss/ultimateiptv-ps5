@@ -3,11 +3,39 @@
 The PS5 version of [Ultimate IPTV](https://ultimateiptvapp.com): live TV, movies and series from **your own** playlist
 (M3U or Xtream Codes). The app contains no channels, movies or playlists.
 
-> **Status: 0.4.0, test build.** Live TV, movies and series play, with sound and subtitles. Not yet tried
+> **Status: 0.5.0, test build.** Live TV, movies and series play, with sound and subtitles. Not yet tried
 > on many streams.
 
 ![Main menu](docs/menu.png)
 ![Live TV](docs/live.png)
+![TV guide](docs/guide.png)
+
+## Why Ultimate IPTV
+
+**You always know where you were, on every device.** Many players remember your place on one device, or only between devices of one
+brand. Ultimate IPTV works with [Trakt](https://trakt.tv). Stop a movie on the PS5 and go on with it on the TV in the bedroom.
+What you have seen, the next episode and your favourites go along, between LG, Samsung, Windows, Android and PlayStation 5. What you
+watched in another app that works with Trakt counts too. You need a free Trakt account; without one everything is kept on the device.
+
+- **One app everywhere.** The same screens on the TV, the computer, the phone and the console.
+- **Movies and series look like a streaming service.** Large pictures, IMDb rating, the main cast, reviews. Choose an actor and see what
+  else of them is in your own playlist.
+- **No long lists.** Choose the countries and groups you want to see. The rest is gone, also when searching.
+- **TV guide with watching back,** when your provider keeps the programmes.
+- **Easy to set up.** Scan the QR code and fill in the playlist on your phone. No typing with a controller.
+- **Your playlist stays yours.** It goes from your device straight to your provider, not through us. No ads.
+- **PIN** for groups that are not for everyone, and a **sleep timer**.
+
+## Buttons
+
+| Button | What |
+| --- | --- |
+| Left stick | pointer; cross or the touchpad chooses |
+| Arrows, right stick | move; left from the first item goes to the bar on the left |
+| Square | favourite on or off |
+| Triangle | groups; while watching: sound, subtitles, sleep timer; while searching: one letter back |
+| L1, R1 | a page; a day in the guide; another channel or 5 minutes while watching |
+| Options | settings |
 
 ## How it is made
 
@@ -15,7 +43,7 @@ Written from scratch in C++20. No code from other IPTV apps is used.
 
 | Folder | What |
 | --- | --- |
-| `core/` | playlists (M3U, Xtream Codes), JSON, subtitles (.srt/.vtt), watch history and "continue watching" |
+| `core/` | playlists (M3U, Xtream Codes), TV guide, favourites, Trakt, JSON, subtitles (.srt/.vtt), watch history and "continue watching" |
 | `ui/` | drawing (own renderer, plain 32-bit picture) and the screens |
 | `platform/sdl/` | the program: picture, controller, TV remote, setup page for the phone, loading playlists and pictures |
 | `platform/ps5/` | build script for the PS5 |
@@ -30,6 +58,8 @@ Written from scratch in C++20. No code from other IPTV apps is used.
 
 ```sh
 make test
+python3 tests/play-test.py <program> <media>   # plays real streams
+python3 tests/more-test.py <program> <media>   # search, guide, favourites, PIN
 make snapshots LIST=my-list.m3u   # pictures in build/shots
 ```
 
@@ -40,7 +70,7 @@ newer; with an older one the program stops at once) and build its
 [SDL2](https://github.com/ps5-payload-dev/SDL) as a static library, then:
 
 ```sh
-PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk SDL=/path/to/sdl VERSION=0.4.0 platform/ps5/build.sh
+PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk SDL=/path/to/sdl VERSION=0.5.0 platform/ps5/build.sh
 ```
 
 The player needs FFmpeg and mbedTLS: `platform/deps.sh ps5 <sources> <folder>`, then give that folder as `AV` to `build.sh`.

@@ -3,6 +3,7 @@
 #include "core/http.hpp"
 #include "core/json.hpp"
 #include "core/library.hpp"
+#include <algorithm>
 #include <map>
 #include <set>
 #include <string>
@@ -44,6 +45,14 @@ public:
     };
     /** Description in the language of the app, main cast with photos, the IMDb rating. No sign-in needed. pictures: only what the header needs. */
     bool details(const Title& t, const std::string& lang, TitleInfo& d, bool pictures);
+    struct Liked { bool movie; long long id; std::string title; int year; };
+    bool favorites(std::vector<Liked>& out);
+    int like(bool on, const std::vector<Liked>& l);                                     // HTTP status; 420: the list is full
+    long long number(const Title& t) { return find(t); }
+    struct Role { bool movie; std::string title; int year; };
+    std::vector<Role> roles(const std::string& person);                                 // where somebody plays in
+    struct Review { std::string who, text; int rating = 0, likes = 0; bool spoiler = false; };
+    std::vector<Review> reviews(const Title& t);
     bool watched(Watched& out, int showsWithEpisodes = 25);
 private:
     HttpAnswer call(const std::string& method, const std::string& url, const std::string& body, bool auth);

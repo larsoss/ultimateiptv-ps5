@@ -23,6 +23,7 @@ std::string groupCode(const std::string& g) {
     if (known && (mark || n > e || n >= g.size())) return up;
     return mark && w.size() <= 4 && !std::isdigit((unsigned char)w[0]) ? up : "";
 }
+bool GroupFilter::adult(const std::string& g) { std::string u = upper(g); for (auto w : { "ADULT", "XXX", "18+", "PORN", "EROTI", "+18" }) if (u.find(w) != std::string::npos) return true; return false; }
 bool GroupFilter::country(const std::string& g) const {
     if (want.empty()) return true;
     std::string c = groupCode(g); if (want.count(c.empty() ? "-" : c)) return true;

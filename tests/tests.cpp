@@ -1,4 +1,6 @@
 // Host tests: make test
+#include "core/epg.hpp"
+#include "core/favorites.hpp"
 #include "core/groups.hpp"
 #include "core/license.hpp"
 #include "core/opensubs.hpp"
@@ -79,6 +81,17 @@ int main() {
     }
     { std::string e; Fetch f = [](const Request& r) { HttpAnswer a; a.status = 200; if (r.method == "POST") a.body = R"({"link":"https://x/y.srt"})"; else if (r.url == "https://x/y.srt") a.body = "1\n00:00:01,000 --> 00:00:02,000\nHoi\n"; else a.body = R"({"data":[{"attributes":{"release":"A","from_trusted":false,"download_count":5,"files":[{"file_id":11}],"feature_details":{"title":"Heat"}}},{"attributes":{"release":"B","from_trusted":true,"files":[{"file_id":12}],"feature_details":{"title":"Heat"}}},{"attributes":{"release":"C","files":[{"file_id":13}],"feature_details":{"title":"Heat Wave"}}}]})"; return a; };
         auto l = findSubtitles(f, "k", { "Heat", 1995 }, "nl", e); CHECK(l.size() == 2 && l[0].file == 12); CHECK(parseSubtitles(getSubtitle(f, "k", 12, e)).size() == 1); }
+    CHECK(base64("SGFsbG8gd2VyZWxk") == "Hallo wereld" && base64("SGk=") == "Hi");
+    { Json j; CHECK(Json::parse(R"({"epg_listings":[{"title":"QmVlcg==","description":"","start":"2026-12-27 15:30:00","start_timestamp":"1798381800","stop_timestamp":"1798385700","has_archive":1},{"title":"QWFw","description":"QmVlcg==","start":"2026-12-27 14:25:00","start_timestamp":"1798377900","stop_timestamp":"1798381800"}]})", j)); auto l = parseEpg(j);
+      CHECK(l.size() == 2 && l[0].title == "Aap" && programAt(l, 1798381800) == &l[1] && !programAt(l, 5) && l[1].archive); CHECK(archiveUrl("http://h:80/live/a%20b/p/77.ts", l[1], 10) == "http://h:80/timeshift/a%20b/p/55/2026-12-27:15-40/77.ts" && archiveUrl("http://h/x.m3u8", l[1], 0).empty());
+      std::map<std::string, Programs> g; parseXmltv("<tv><programme start=\"20261227153000 +0100\" stop=\"20261227160000 +0100\" channel=\"NPO1.nl\"><title lang=\"nl\">Tom &amp; Jerry &#233;</title><desc>x</desc></programme><programme start=\"20261227153000 +0100\" stop=\"20261227160000 +0100\" channel=\"b\"><title>n</title></programme></tv>", { "npo1.nl" }, 0, 1e12, g); CHECK(g.size() == 1 && g["npo1.nl"][0].title == "Tom & Jerry é" && g["npo1.nl"][0].start == 1798381800); }
+    {   // favourites: three ways
+        std::vector<std::string> there{ "movie1", "show5" }; std::vector<std::string> sent; Trakt tr("cid", [&](const Request& r) { HttpAnswer a; a.status = 200; auto has = [&](const char* x) { return r.url.find(x) != std::string::npos; }; auto in = [&](const char* k) { return std::find(there.begin(), there.end(), k) != there.end(); };
+            if (r.method == "POST") { sent.push_back((has("remove") ? "-" : "+") + r.body); a.status = 201; } else if (has("favorites/movies")) a.body = in("movie1") ? R"([{"movie":{"title":"Heat","year":1995,"ids":{"trakt":1}}}])" : "[]"; else if (has("favorites/shows")) a.body = in("show5") ? R"([{"show":{"title":"Dark","year":2017,"ids":{"trakt":5}}}])" : "[]"; else if (has("/movies/dune-2021")) a.body = R"({"title":"Dune","year":2021,"ids":{"trakt":9}})"; else a.status = 404; return a; }, [] { return 1000LL; });
+        tr.load(R"({"client":"cid","access":"A","refresh":"","user":"u","expires":0})"); FavoriteState st; std::vector<Favorite> mine{ { Favorite::Movie, "m1", "Heat (1995)", 1995 }, { Favorite::Movie, "m9", "NL - Dune", 2021 }, { Favorite::Channel, "c", "NPO", 0 } }; FavoriteChange ch;
+        CHECK(syncFavorites(tr, mine, true, st, ch) && ch.find.size() == 1 && ch.find[0].id == 5 && sent.size() == 1 && sent[0].find("+{\"movies\":[{\"ids\":{\"trakt\":9}}]") == 0 && st.known == std::set<std::string>({ "movie1", "movie9" }));
+        there = { "show5" }; st.known.insert("show5"); FavoriteState st2; st2.load(st.save()); ch = {}; sent.clear(); CHECK(syncFavorites(tr, mine, true, st2, ch) && ch.remove == std::vector<std::string>({ "m1", "m9" }) && sent.size() == 1 && sent[0][0] == '-'); ch = {}; sent.clear(); st2.known = { "show5" }; CHECK(syncFavorites(tr, {}, false, st2, ch) && ch.find.size() == 1 && sent.empty()); CHECK(loadFavorites(saveFavorites(mine)).size() == 3 && loadFavorites(saveFavorites(mine))[1].title == "NL - Dune"); }
+    { auto f = GroupFilter::parse(""); f.lock.insert("NL | XXX"); CHECK(!f.keep("NL | XXX") && f.locked("NL | XXX") && GroupFilter::adult("NL | XXX") && !GroupFilter::adult("NL | KIDS")); f.open = true; CHECK(f.keep("NL | XXX")); }
     { License l; long long now = 1000000; CHECK(l.state(now) == License::Unknown); auto rq = licenseRequest(l, "ps5-abcdefgh", "1"); CHECK(rq.method == "POST" && rq.body.find("\"platform\":\"ps5\"") != std::string::npos);
         CHECK(l.take(R"({"code":"ABCD-EFGH","status":"trial","ended":null,"trialEnds":173800000,"tester":false,"free":true,"prices":{"6m":"3.99","1y":"5.99","life":"19.99"},"activateUrl":"https://u/activate?code=ABCD-EFGH","serverTime":1000000})", now)); CHECK(l.state(now) == License::Trial && l.daysLeft(now) == 2 && l.price6 == "3.99" && l.state(900000000000) == License::Trial);
         License k; CHECK(k.load(l.save()) && k.free && k.url == l.url && k.trialEnds == l.trialEnds); k.free = false; CHECK(k.state(now) == License::Trial && k.state(173800001) == License::Expired);
@@ -90,7 +103,7 @@ int main() {
     auto cues = parseSubtitles("1\r\n00:00:01,500 --> 00:00:03,000\r\n<i>Hallo</i>\r\nwereld\r\n\r\n2\r\n00:01:00.5 --> 00:01:02.000 align:start\r\n{\\an8}Dag\r\n"); CHECK(cues.size() == 2 && cues[0].text == "Hallo\nwereld" && cues[1].from == 60500 && cues[1].text == "Dag");
     CHECK(cueAt(cues, 1500) == &cues[0] && !cueAt(cues, 3000) && !cueAt(cues, 0)); CHECK(parseSubtitles("WEBVTT\n\n00:01.000 --> 00:02.000\nx\n").size() == 1);
     // screens
-    std::string played; double from = -1; App a({ nullptr, [&](const Play& p) { played = p.title; from = p.from; }, nullptr, nullptr, nullptr, [] { return 0LL; } });
+    std::string played; double from = -1; App a({ nullptr, [&](const Play& p) { played = p.title; from = p.from; }, nullptr, nullptr, nullptr, nullptr, [] { return 0LL; }, nullptr });
     std::string m = "#EXTM3U\n"; for (int g = 0; g < 20; g++) for (int n = 0; n < 25; n++) m += "#EXTINF:-1 group-title=\"Groep " + std::to_string(g) + "\",Zender " + std::to_string(g) + "-" + std::to_string(n) + "\nhttp://s/" + std::to_string(g * 100 + n) + "\n";
     for (int n = 0; n < 12; n++) m += "#EXTINF:-1 group-title=\"Films\",Film " + std::to_string(n) + "\nhttp://s/f" + std::to_string(n) + ".mp4\n";
     for (int n = 1; n < 4; n++) m += "#EXTINF:-1 group-title=\"Series\",MobLand S01E0" + std::to_string(n) + "\nhttp://s/a" + std::to_string(n) + ".mp4\n"; a.setLibrary(parseM3u(m));

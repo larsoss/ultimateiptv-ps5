@@ -22,6 +22,7 @@ public:
     ~Player();
     void open(const std::string& url, double from, bool live, Wish wish, const std::string& ownLanguage);
     void close();                                                   // does not wait
+    void volume(float v);                                           // 0..1, for falling asleep
     void pause(bool on);
     void seek(double seconds);
     void chooseAudio(int index);

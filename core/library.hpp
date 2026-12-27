@@ -1,5 +1,6 @@
 // The playlist of the user: live channels, movies and series, from an M3U list or an Xtream Codes account.
 #pragma once
+#include "core/epg.hpp"
 #include <functional>
 #include <string>
 #include <string_view>
@@ -7,11 +8,11 @@
 #include <vector>
 
 namespace ui4 {
-struct Channel { std::string name, group, logo, epgId, url; };
+struct Channel { std::string name, group, logo, epgId, url; int archiveDays = 0; };
 struct Movie { std::string id, title, group, poster, url; int year = 0; };
 struct EpisodeItem { std::string id, title, url; int season = 0, number = 0; std::string still; };
 /** What the page of a movie or series shows. */
-struct TitleInfo { std::string plot, genre, backdrop, rating, ratingFrom; int minutes = 0; struct Person { std::string name, role, photo; }; std::vector<Person> cast; bool full = false; };
+struct TitleInfo { std::string plot, genre, backdrop, rating, ratingFrom; int minutes = 0; struct Person { std::string name, role, photo, id; }; std::vector<Person> cast; bool full = false; };
 struct Series { std::string id, title, group, poster; int year = 0; std::vector<EpisodeItem> episodes; bool loaded = true; };
 
 struct Library {
@@ -33,6 +34,7 @@ public:
     bool load(Library& out, std::string& error);                        // channels, movies, series (without episodes)
     bool loadLive(Library& out, std::string& error);
     void loadFilms(Library& out);
+    bool loadGuide(const std::string& channelUrl, bool all, Programs& out);          // all: every day the provider has
     bool loadDetails(bool series, const std::string& id, TitleInfo& out);
     bool loadEpisodes(Series& s, std::string& error);
 private:

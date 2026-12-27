@@ -11,18 +11,20 @@ namespace ui4 {
 namespace {
 const Color ACCENT = rgb(0xFF9A4D), DARK = rgb(0x1A0F08), WHITE = rgb(0xF6F1EC), SOFT = rgb(0xB9AEA4);
 constexpr float RAIL = 152, LEFT = 200;
-constexpr int COLS = 6, ROWS = 3, TILES = 7, PICK_COLS = 3, PICK_ROWS = 11, EPISODES = 5;
+constexpr int COLS = 6, ROWS = 3, TILES = 7, RAILS = 6, GUIDE = 8, PICK_COLS = 3, PICK_ROWS = 11, EPISODES = 5;
 const std::map<std::string, std::map<std::string, std::string>> TEXTS = {
-    { "en", { { "cast", "Cast" }, { "settings", "Settings" }, { "movies", "Movies" }, { "series", "Series" }, { "live", "Live TV" }, { "cats", "Categories" }, { "continue", "Continue watching" }, { "watch", "Watch" }, { "resume", "Continue" }, { "restart", "From the start" }, { "season", "Season" }, { "empty", "There is nothing here in your playlist" }, { "other", "Other" }, { "setup", "Set up your playlist: on your phone or PC, open" } } },
-    { "nl", { { "cast", "Hoofdrollen" }, { "settings", "Instellingen" }, { "movies", "Films" }, { "series", "Series" }, { "live", "Live TV" }, { "cats", "Categorieën" }, { "continue", "Verder kijken" }, { "watch", "Kijken" }, { "resume", "Verder" }, { "restart", "Vanaf het begin" }, { "season", "Seizoen" }, { "empty", "Hier staat niets in je lijst" }, { "other", "Overig" }, { "setup", "Je lijst instellen: open op je telefoon of pc" } } },
-    { "de", { { "cast", "Besetzung" }, { "settings", "Einstellungen" }, { "movies", "Filme" }, { "series", "Serien" }, { "live", "Live-TV" }, { "cats", "Kategorien" }, { "continue", "Weiterschauen" }, { "watch", "Ansehen" }, { "resume", "Weiter" }, { "restart", "Von Anfang an" }, { "season", "Staffel" }, { "empty", "Hier ist nichts in deiner Liste" }, { "other", "Sonstige" }, { "setup", "Liste einrichten: am Handy oder PC öffnen" } } },
-    { "fr", { { "cast", "Distribution" }, { "settings", "Réglages" }, { "movies", "Films" }, { "series", "Séries" }, { "live", "TV en direct" }, { "cats", "Catégories" }, { "continue", "Continuer" }, { "watch", "Regarder" }, { "resume", "Reprendre" }, { "restart", "Depuis le début" }, { "season", "Saison" }, { "empty", "Rien ici dans ta liste" }, { "other", "Autres" }, { "setup", "Pour régler ta liste, ouvre sur ton téléphone ou PC" } } },
-    { "es", { { "cast", "Reparto" }, { "settings", "Ajustes" }, { "movies", "Películas" }, { "series", "Series" }, { "live", "TV en directo" }, { "cats", "Categorías" }, { "continue", "Seguir viendo" }, { "watch", "Ver" }, { "resume", "Continuar" }, { "restart", "Desde el principio" }, { "season", "Temporada" }, { "empty", "No hay nada aquí en tu lista" }, { "other", "Otros" }, { "setup", "Para configurar tu lista, abre en tu móvil o PC" } } } };
+    { "en", { { "loading", "Loading…" }, { "noreviews", "There are no reviews yet" }, { "back", "Watch back" }, { "later", "Later" }, { "nowon", "Now" }, { "noguide", "No programme information" }, { "nothing", "Nothing found in your playlist" }, { "typehere", "Type a title or a channel" }, { "clear", "clear" }, { "space", "space" }, { "channels", "Channels" }, { "forget", "Remove from Continue watching" }, { "reviews", "Reviews" }, { "favorite", "Favourite" }, { "favorites", "Favourites" }, { "guide", "TV guide" }, { "search", "Search" }, { "cast", "Cast" }, { "settings", "Settings" }, { "movies", "Movies" }, { "series", "Series" }, { "live", "Live TV" }, { "cats", "Categories" }, { "continue", "Continue watching" }, { "watch", "Watch" }, { "resume", "Continue" }, { "restart", "From the start" }, { "season", "Season" }, { "empty", "There is nothing here in your playlist" }, { "other", "Other" }, { "setup", "Set up your playlist: on your phone or PC, open" } } },
+    { "nl", { { "loading", "Laden…" }, { "noreviews", "Er zijn nog geen recensies" }, { "back", "Terugkijken" }, { "later", "Straks" }, { "nowon", "Nu" }, { "noguide", "Geen programma-informatie" }, { "nothing", "Niets gevonden in je lijst" }, { "typehere", "Typ een titel of zender" }, { "clear", "wissen" }, { "space", "spatie" }, { "channels", "Zenders" }, { "forget", "Uit Verder kijken" }, { "reviews", "Recensies" }, { "favorite", "Favoriet" }, { "favorites", "Favorieten" }, { "guide", "Tv-gids" }, { "search", "Zoeken" }, { "cast", "Hoofdrollen" }, { "settings", "Instellingen" }, { "movies", "Films" }, { "series", "Series" }, { "live", "Live TV" }, { "cats", "Categorieën" }, { "continue", "Verder kijken" }, { "watch", "Kijken" }, { "resume", "Verder" }, { "restart", "Vanaf het begin" }, { "season", "Seizoen" }, { "empty", "Hier staat niets in je lijst" }, { "other", "Overig" }, { "setup", "Je lijst instellen: open op je telefoon of pc" } } },
+    { "de", { { "loading", "Laden…" }, { "noreviews", "Noch keine Rezensionen" }, { "back", "Zurückschauen" }, { "later", "Danach" }, { "nowon", "Jetzt" }, { "noguide", "Keine Programminformationen" }, { "nothing", "Nichts in deiner Liste gefunden" }, { "typehere", "Titel oder Sender eingeben" }, { "clear", "löschen" }, { "space", "Leerz." }, { "channels", "Sender" }, { "forget", "Aus Weiterschauen" }, { "reviews", "Rezensionen" }, { "favorite", "Favorit" }, { "favorites", "Favoriten" }, { "guide", "TV-Guide" }, { "search", "Suche" }, { "cast", "Besetzung" }, { "settings", "Einstellungen" }, { "movies", "Filme" }, { "series", "Serien" }, { "live", "Live-TV" }, { "cats", "Kategorien" }, { "continue", "Weiterschauen" }, { "watch", "Ansehen" }, { "resume", "Weiter" }, { "restart", "Von Anfang an" }, { "season", "Staffel" }, { "empty", "Hier ist nichts in deiner Liste" }, { "other", "Sonstige" }, { "setup", "Liste einrichten: am Handy oder PC öffnen" } } },
+    { "fr", { { "loading", "Chargement…" }, { "noreviews", "Pas encore de critiques" }, { "back", "Revoir" }, { "later", "Ensuite" }, { "nowon", "Maintenant" }, { "noguide", "Pas d’informations" }, { "nothing", "Rien trouvé dans ta liste" }, { "typehere", "Saisis un titre ou une chaîne" }, { "clear", "effacer" }, { "space", "espace" }, { "channels", "Chaînes" }, { "forget", "Retirer de Continuer" }, { "reviews", "Critiques" }, { "favorite", "Favori" }, { "favorites", "Favoris" }, { "guide", "Guide TV" }, { "search", "Recherche" }, { "cast", "Distribution" }, { "settings", "Réglages" }, { "movies", "Films" }, { "series", "Séries" }, { "live", "TV en direct" }, { "cats", "Catégories" }, { "continue", "Continuer" }, { "watch", "Regarder" }, { "resume", "Reprendre" }, { "restart", "Depuis le début" }, { "season", "Saison" }, { "empty", "Rien ici dans ta liste" }, { "other", "Autres" }, { "setup", "Pour régler ta liste, ouvre sur ton téléphone ou PC" } } },
+    { "es", { { "loading", "Cargando…" }, { "noreviews", "Aún no hay reseñas" }, { "back", "Ver de nuevo" }, { "later", "Después" }, { "nowon", "Ahora" }, { "noguide", "Sin información" }, { "nothing", "No se ha encontrado nada en tu lista" }, { "typehere", "Escribe un título o un canal" }, { "clear", "borrar" }, { "space", "espacio" }, { "channels", "Canales" }, { "forget", "Quitar de Seguir viendo" }, { "reviews", "Reseñas" }, { "favorite", "Favorito" }, { "favorites", "Favoritos" }, { "guide", "Guía TV" }, { "search", "Buscar" }, { "cast", "Reparto" }, { "settings", "Ajustes" }, { "movies", "Películas" }, { "series", "Series" }, { "live", "TV en directo" }, { "cats", "Categorías" }, { "continue", "Seguir viendo" }, { "watch", "Ver" }, { "resume", "Continuar" }, { "restart", "Desde el principio" }, { "season", "Temporada" }, { "empty", "No hay nada aquí en tu lista" }, { "other", "Otros" }, { "setup", "Para configurar tu lista, abre en tu móvil o PC" } } } };
 void icon(Canvas& c, int which, float x, float y, float s, Color k) {      // 0 movies, 1 series, 2 live; drawn on a 96 grid
     auto L = [&](float a, float b, float d, float e, Color q) { c.line(x + a * s, y + b * s, x + d * s, y + e * s, 6 * s, q); };
     auto B = [&](float a, float b, float w, float h, Color q) { c.border({ x + (a - 3) * s, y + (b - 3) * s, (w + 6) * s, (h + 6) * s }, 10 * s, 6 * s, q); };
     if (which == 0) { B(12, 38, 72, 46, k); L(12, 38, 78, 20, k); L(78, 20, 82, 34, k); L(30, 34, 38, 20, k); L(52, 28, 60, 14, k); c.triangle(x + 41 * s, y + 50 * s, x + 41 * s, y + 74 * s, x + 61 * s, y + 62 * s, k); }
     else if (which == 1) { Color q = k; q.a *= .55f; L(22, 14, 22, 24, q); L(24, 12, 82, 12, q); L(84, 14, 84, 52, q); B(12, 30, 62, 46, k); c.triangle(x + 35 * s, y + 42 * s, x + 35 * s, y + 64 * s, x + 53 * s, y + 53 * s, k); L(24, 88, 62, 88, k); }
+    else if (which == 3) { c.border({ x + 14 * s, y + 14 * s, 50 * s, 50 * s }, 25 * s, 7 * s, k); L(60, 60, 82, 82, k); }
+    else if (which == 4) { B(12, 18, 72, 64, k); L(12, 38, 84, 38, k); L(30, 8, 30, 22, k); L(66, 8, 66, 22, k); L(28, 56, 44, 56, k); L(54, 56, 68, 56, k); L(28, 70, 56, 70, k); }
     else { B(10, 28, 76, 48, k); L(34, 88, 62, 88, k); L(38, 10, 48, 24, k); L(58, 10, 48, 24, k); c.box({ x + 68 * s, y + 36 * s, 8 * s, 8 * s }, 4 * s, k); }
 }
 }
@@ -31,22 +33,29 @@ std::string App::t(const char* k) const { auto l = TEXTS.find(lang); return (l =
 void App::setLanguage(const std::string& c) { lang = c; }
 void App::setLibrary(Library l) { lib = std::move(l); index(); pickGroup(0); }
 void App::index() {
-    groups.clear(); for (auto& g : lib.liveGroups()) if (liveFilter.keep(g)) groups.push_back(g);
+    groups.clear(); std::vector<int> fav; for (int i = 0; i < (int)lib.live.size(); i++) if (liked.count(lib.live[i].url) && !liveFilter.locked(lib.live[i].group)) fav.push_back(i);
+    if (!fav.empty()) groups.push_back("\x01"); for (auto& g : lib.liveGroups()) if (liveFilter.keep(g)) groups.push_back(g);
     inGroup.assign(groups.size(), {}); std::unordered_map<std::string, int> at; for (int i = 0; i < (int)groups.size(); i++) at[groups[i]] = i;
     for (int i = 0; i < (int)lib.live.size(); i++) if (auto g = at.find(lib.live[i].group); g != at.end()) inGroup[g->second].push_back(i);
+    if (!fav.empty()) inGroup[0] = fav;
+    foldLive.clear();
 }
 void App::setFilter(GroupFilter live, GroupFilter films) { bool a = !(live == liveFilter), b = !(films == filmFilter); liveFilter = std::move(live); filmFilter = std::move(films); if (a) { index(); pickGroup(0); pick = 0; } if (b) refresh(); }
 bool App::openChannel(const std::string& url, Play& out) { for (int g = 0; g < (int)groups.size(); g++) for (int i = 0; i < (int)inGroup[g].size(); i++) if (lib.live[inGroup[g][i]].url == url) { open(Live); group = g; chan = i; chanRow = std::max(0, i / COLS - 1); out = livePlay(); return true; } return false; }
 const App::Hit* App::at(float x, float y) const { for (auto i = hits.rbegin(); i != hits.rend(); ++i) if (x >= i->r.x && x < i->r.x + i->r.w && y >= i->r.y && y < i->r.y + i->r.h) return &*i; return nullptr; }
 bool App::point(float x, float y) {
-    auto* h = at(x, y); if (!h) return false; int a = h->a, b = h->b; auto set = [](int& v, int n) { bool c = v != n; v = n; return c; };
+    auto* h = at(x, y); if (!h) return false; bool rail = onRail; if (h->kind != HRail) onRail = false; if (rail && !onRail) return true; int a = h->a, b = h->b; auto set = [](int& v, int n) { bool c = v != n; v = n; return c; };
     switch (h->kind) {
         case HMenu: return set(menuAt, a);
+        case HRail: { bool c = !onRail; if (a < RAILS) { onRail = railMouse = true; return set(railAt, a) || c; } return false; }
+        case HKey: { bool c = onFound; onFound = false; return set(keyAt, a) || c; }
+        case HCast: { bool c = !onCast; onCast = true; onEpisodes = false; return set(castAt, a) || c; }
+        case HPin: return set(pinAt, a);
         case HChan: { bool c = onGroups; onGroups = false; return set(chan, a) || c; }
         case HPick: return set(pick, a);
-        case HTile: return a == row && set(rows[row].focus, b);
-        case HButton: { bool c = onEpisodes; onEpisodes = false; return set(button, a) || c; }
-        case HEpisode: if (a >= epFirst + EPISODES) return false; { bool c = !onEpisodes; onEpisodes = true; return set(episode, a) || c; }
+        case HTile: if (scr == Search) { bool c = !onFound; onFound = true; return a == foundRow ? set(found[a].focus, b) || c : c; } if (scr == People) return a == rolesRow && set(roles[a].focus, b); return a == row && set(rows[row].focus, b);
+        case HButton: { bool c = onEpisodes || onCast; onEpisodes = onCast = false; return set(button, a) || c; }
+        case HEpisode: if (a >= epFirst + EPISODES) return false; { bool c = !onEpisodes; onEpisodes = true; onCast = false; return set(episode, a) || c; }
         case HLine: { bool c = !onLines; onLines = true; return set(line, a) || c; }
         case HChoice: return set(choiceAt, a);
         default: return false;
@@ -55,9 +64,11 @@ bool App::point(float x, float y) {
 void App::click(float x, float y) {
     auto* p = at(x, y); if (!p) return; Hit h = *p; point(x, y);
     switch (h.kind) {
-        case HMenu: case HChan: case HPick: case HButton: case HEpisode: case HLine: case HChoice: key(Key::Ok); break;
-        case HTile: row = h.a; rows[row].focus = h.b; key(Key::Ok); break;
-        case HRail: if (h.a > 2) scr = Menu; else open(h.a == 0 ? Movies : h.a == 1 ? Shows : Live); break;
+        case HMenu: case HChan: case HPick: case HButton: case HEpisode: case HLine: case HChoice: case HCast: case HKey: case HPin: key(Key::Ok); break;
+        case HProgram: guideAt = h.a; if (auto* l = svc.guide(inGroup[group][h.a], true); l && h.b < (int)l->size()) { auto& q = (*l)[h.b]; bool same = guideProgram() == &q; guideTime = q.start; if (same) key(Key::Ok); } break;
+        case HGuideRow: guideAt = h.a; if (svc.play) { chan = h.a; svc.play(livePlay()); } break;
+        case HTile: if (scr == Search) { foundRow = h.a; found[h.a].focus = h.b; } else if (scr == People) { rolesRow = h.a; roles[h.a].focus = h.b; } else { row = h.a; rows[row].focus = h.b; } key(Key::Ok); break;
+        case HRail: onRail = false; if (h.a >= RAILS) scr = Menu; else go(h.a); break;
         case HCats: picking = !picking; pick = group; break;
         case HGroup: pickGroup(h.a); onGroups = false; break;
         case HSection: section = h.a; line = 0; onLines = false; break;
@@ -66,7 +77,8 @@ void App::click(float x, float y) {
         default: break;
     }
 }
-void App::setFilms(std::vector<Movie> m, std::vector<Series> s) { lib.movies = std::move(m); lib.series = std::move(s); refresh(); }
+void App::setFilms(std::vector<Movie> m, std::vector<Series> s) { lib.movies = std::move(m); lib.series = std::move(s); foldMovies.clear(); foldSeries.clear(); refresh(); }
+std::string App::groupName(int g) const { return groups[g] == "\x01" ? t("favorites") : groups[g].empty() ? t("other") : groups[g]; }
 void App::pickGroup(int g) { group = g; chan = chanRow = 0; }
 void App::open(Screen s) { scr = s; if (s == Movies || s == Shows) { buildRows(s == Shows); row = 0; } if (s == Live) { onGroups = false; picking = false; } }
 void App::refresh() {
@@ -79,37 +91,40 @@ void App::buildRows(bool shows) {
     rows.clear();
     Row cw; cw.title = t("continue");
     std::vector<std::pair<long long, Tile>> going;
-    if (shows) { for (int i = 0; i < (int)lib.series.size(); i++) { int n = history.nextEpisode(lib.series[i]); if (n >= 0) { Tile x; x.series = i; double p = history.progress(lib.series[i].episodes[n].id); x.progress = p < 1 ? (float)p : 0; going.push_back({ history.lastWatched(lib.series[i]), x }); } } }
-    else for (int i = 0; i < (int)lib.movies.size(); i++) if (history.resumeAt(lib.movies[i].id) > 0) { Tile x; x.movie = i; x.progress = (float)history.progress(lib.movies[i].id); going.push_back({ i, x }); }
+    if (shows) { for (int i = 0; i < (int)lib.series.size(); i++) { int n = history.nextEpisode(lib.series[i]); if (n >= 0 && !history.dismissed(lib.series[i]) && !filmFilter.locked(lib.series[i].group)) { Tile x; x.series = i; double p = history.progress(lib.series[i].episodes[n].id); x.progress = p < 1 ? (float)p : 0; going.push_back({ history.lastWatched(lib.series[i]), x }); } } }
+    else for (int i = 0; i < (int)lib.movies.size(); i++) if (history.resumeAt(lib.movies[i].id) > 0 && !filmFilter.locked(lib.movies[i].group)) { Tile x; x.movie = i; x.progress = (float)history.progress(lib.movies[i].id); going.push_back({ i, x }); }
     std::stable_sort(going.begin(), going.end(), [](auto& a, auto& b) { return a.first > b.first; });
     for (auto& g : going) cw.tiles.push_back(g.second);
     std::unordered_map<std::string, bool> keep; auto kept = [&](const std::string& g) { auto e = keep.emplace(g, false); if (e.second) e.first->second = filmFilter.keep(g); return e.first->second; };
     if (!cw.tiles.empty()) rows.push_back(cw);
+    { Row fr; fr.title = t("favorites"); std::unordered_map<std::string, int> order; int n = 0; for (auto& f : favorites) if (f.kind != Favorite::Channel) order[f.id] = n++; if (n) { std::vector<std::pair<int, Tile>> l; if (shows) { for (int i = 0; i < (int)lib.series.size(); i++) if (auto o = order.find(lib.series[i].id); o != order.end() && !filmFilter.locked(lib.series[i].group)) { Tile x; x.series = i; l.push_back({ o->second, x }); } } else for (int i = 0; i < (int)lib.movies.size(); i++) if (auto o = order.find(lib.movies[i].id); o != order.end() && !filmFilter.locked(lib.movies[i].group)) { Tile x; x.movie = i; l.push_back({ o->second, x }); }
+        std::sort(l.begin(), l.end(), [](auto& a, auto& b) { return a.first > b.first; }); for (auto& x : l) fr.tiles.push_back(x.second); if (!fr.tiles.empty()) rows.push_back(fr); } }
     std::map<std::string, size_t> at;
     auto add = [&](const std::string& g, Tile x) { auto e = at.emplace(g, rows.size()); if (e.second) { rows.emplace_back(); rows.back().title = g.empty() ? t("other") : g; } rows[e.first->second].tiles.push_back(x); };
     if (shows) { for (int i = 0; i < (int)lib.series.size(); i++) if (kept(lib.series[i].group)) { Tile x; x.series = i; add(lib.series[i].group, x); } }
     else for (int i = 0; i < (int)lib.movies.size(); i++) if (kept(lib.movies[i].group)) { Tile x; x.movie = i; add(lib.movies[i].group, x); }
 }
-const std::string& App::tileTitle(const Tile& x) const { static const std::string none; return x.movie >= 0 ? lib.movies[x.movie].title : x.series >= 0 ? lib.series[x.series].title : none; }
+const std::string& App::tileTitle(const Tile& x) const { static const std::string none; return x.channel >= 0 ? lib.live[x.channel].name : x.movie >= 0 ? lib.movies[x.movie].title : x.series >= 0 ? lib.series[x.series].title : none; }
 std::string App::focusedTitle() const {
-    if (scr == Live && !groups.empty() && chan < (int)inGroup[group].size()) return picking ? groups[pick] : lib.live[inGroup[group][chan]].name;
+    if (scr == Live && !groups.empty() && chan < (int)inGroup[group].size()) return picking ? groupName(pick) : lib.live[inGroup[group][chan]].name;
+    if (scr == Search) return onFound && !found.empty() ? tileTitle(found[foundRow].tiles[found[foundRow].focus]) : query; if (scr == People && !roles.empty()) return tileTitle(roles[rolesRow].tiles[roles[rolesRow].focus]); if (scr == Guide) { auto* p = guideProgram(); return p ? p->title : ""; }
     if (scr == Details) return tileTitle(cur);
     if ((scr == Movies || scr == Shows) && !rows.empty()) return tileTitle(rows[row].tiles[rows[row].focus]);
     return "";
 }
 void App::openDetails(Tile x, Screen from) {
-    cur = x; back = from; scr = Details; button = 0; onEpisodes = false; episode = epFirst = 0;
+    cur = x; back = from; scr = Details; button = 0; onEpisodes = onCast = false; castAt = 0; episode = epFirst = 0;
     if (x.series >= 0) {
         Series& s = lib.series[x.series];
         if (!s.loaded && svc.episodes) svc.episodes(s);
         episode = std::max(0, history.nextEpisode(s));
     }
 }
-Play App::livePlay() const { auto& c = lib.live[inGroup[group][chan]]; return { c.url, c.name, c.url, 0, true, groups[group].empty() ? t("other") : groups[group], c.logo, "", "" }; }
-Play App::episodePlay(bool start) const { auto& s = lib.series[cur.series]; auto& e = s.episodes[episode]; return { e.id, s.title, e.url, start ? 0 : history.resumeAt(e.id), false, "S" + std::to_string(e.season) + " E" + std::to_string(e.number) + (e.title.empty() || e.title.find(s.title) != std::string::npos ? "" : " · " + e.title), "", s.title, s.id, s.year, e.season, e.number }; }
+Play App::livePlay() const { auto& c = lib.live[inGroup[group][chan]]; return { c.url, c.name, c.url, 0, true, groupName(group), c.logo, "", "", 0, -1, 0, "", {} }; }
+Play App::episodePlay(bool start) const { auto& s = lib.series[cur.series]; auto& e = s.episodes[episode]; return { e.id, s.title, e.url, start ? 0 : history.resumeAt(e.id), false, "S" + std::to_string(e.season) + " E" + std::to_string(e.number) + (e.title.empty() || e.title.find(s.title) != std::string::npos ? "" : " · " + e.title), "", s.title, s.id, s.year, e.season, e.number, "", {} }; }
 void App::playCurrent(bool start) {
     if (!svc.play) return;
-    if (cur.movie >= 0) { auto& m = lib.movies[cur.movie]; svc.play({ m.id, m.title, m.url, start ? 0 : history.resumeAt(m.id), false, m.year ? std::to_string(m.year) : "", "", m.title, "", m.year }); }
+    if (cur.movie >= 0) { auto& m = lib.movies[cur.movie]; svc.play({ m.id, m.title, m.url, start ? 0 : history.resumeAt(m.id), false, m.year ? std::to_string(m.year) : "", "", m.title, "", m.year, -1, 0, "", {} }); }
     else if (cur.series >= 0 && episode < (int)lib.series[cur.series].episodes.size()) svc.play(episodePlay(start));
 }
 bool App::zap(int step, Play& out) {
@@ -148,8 +163,11 @@ void App::keyOptions(Key k) {
 }
 void App::key(Key k) {
     if (wall.on) { if (k == Key::Back) quit = true; else if (k == Key::Ok && onWallCheck) onWallCheck(); return; }
+    if (pinOpen) { keyPin(k); return; }
     if (scr == Options) { keyOptions(k); return; }
+    if (reviewsOpen) { int d = k == Key::Down || k == Key::Right ? 1 : k == Key::Up || k == Key::Left ? -1 : 0; if (k == Key::Back || k == Key::Ok) reviewsOpen = false; else reviewAt = std::clamp(reviewAt + d, 0, std::max(0, (int)reviews.size() - 1)); return; }
     if (k == Key::Settings) { picking = false; openOptions(); return; }
+    if (keyRail(k)) return;
     int dx = k == Key::Right ? 1 : k == Key::Left ? -1 : 0, dy = k == Key::Down ? 1 : k == Key::Up ? -1 : 0;
     switch (scr) {
         case Menu:
@@ -176,6 +194,7 @@ void App::key(Key k) {
                 else if (dy > 0) { picking = true; pick = group; }
                 return;
             }
+            if (k == Key::Favorite) { Tile x; x.channel = list[chan]; toggleFavorite(x); return; }
             if (k == Key::Ok) { if (svc.play) svc.play(livePlay()); }
             else if (dx) chan = std::clamp(chan + dx, 0, n - 1);
             else if (dy > 0 && chan / COLS == (n - 1) / COLS) onGroups = true;
@@ -193,23 +212,40 @@ void App::key(Key k) {
             int step = k == Key::PageDown ? TILES - 1 : k == Key::PageUp ? 1 - TILES : dx;
             r.focus = std::clamp(r.focus + step, 0, n - 1);
             r.first = std::clamp(r.first, std::max(0, r.focus - TILES + 2), r.focus);
+            if (k == Key::Favorite) { toggleFavorite(r.tiles[r.focus]); return; }
             if (k == Key::Ok) openDetails(r.tiles[r.focus], scr);
             return;
         }
         case Details: {
             if (k == Key::Back) { scr = back; refresh(); return; }
-            int eps = cur.series >= 0 ? (int)lib.series[cur.series].episodes.size() : 0;
+            if (k == Key::Favorite) { toggleFavorite(cur); return; }
+            int eps = cur.series >= 0 ? (int)lib.series[cur.series].episodes.size() : 0; bool show = cur.series >= 0; auto* d = svc.details ? svc.details(show, show ? cur.series : cur.movie, true) : nullptr; int people = d ? std::min(show ? 5 : 8, (int)d->cast.size()) : 0;
             if (onEpisodes) {
                 if (dx) { episode = std::clamp(episode + dx, 0, eps - 1); }
                 else if (dy < 0) onEpisodes = false;
                 else if (k == Key::Ok) playCurrent(false);
                 return;
             }
-            if (dx) button = std::clamp(button + dx, 0, 1);
+            if (onCast && castAt < people) {
+                if (dx < 0 && !castAt && show) onCast = false; else if (dx) castAt = std::clamp(castAt + dx, 0, people - 1); else if (dy == (show ? 1 : -1)) onCast = false;
+                else if (k == Key::Ok && onPerson && !d->cast[castAt].id.empty()) { personOf = cur; personBack = back; personName = d->cast[castAt].name; onPerson(d->cast[castAt].id, personName); }
+                return;
+            }
+            onCast = false; auto b = buttons(); int n = (int)b.size();
+            if (dx > 0 && button == n - 1 && show && people) { onCast = true; castAt = 0; }
+            else if (dx) button = std::clamp(button + dx, 0, n - 1);
+            else if (dy < 0 && show && people) { onCast = true; castAt = std::min(castAt, people - 1); }
             else if (dy > 0 && eps) onEpisodes = true;
-            else if (k == Key::Ok) playCurrent(button == 1);
+            else if (dy > 0 && people) { onCast = true; castAt = std::min(castAt, people - 1); }
+            else if (k == Key::Ok) switch (b[std::min(button, n - 1)].first) {
+                case 0: playCurrent(false); break; case 1: playCurrent(true); break; case 2: toggleFavorite(cur); break;
+                case 3: reviews.clear(); reviewAt = 0; reviewsOpen = reviewsBusy = true; if (onReviews) onReviews(show, show ? cur.series : cur.movie); break;
+                case 4: if (cur.movie >= 0) history.forget(lib.movies[cur.movie].id); else { auto& s = lib.series[cur.series]; history.forget("show:" + s.id); for (auto& e : s.episodes) history.stopAt(e.id); history.dismiss(s.id); } button = 0; if (onForget) onForget(tileTitle(cur)); break; }
             return;
         }
+        case Search: keySearch(k); return;
+        case Guide: keyGuide(k); return;
+        case People: keyPeople(k); return;
         case Options: return;
     }
 }
@@ -235,15 +271,15 @@ void App::clock(Canvas& c, float right) {
 }
 void App::drawRail(Canvas& c) {
     c.box({ 0, 0, RAIL, 1080 }, 0, rgb(0x0B0908, .75f)); c.box({ RAIL - 1, 0, 1, 1080 }, 0, rgb(0xFFFFFF, .08f));
-    hit({ 40, 40, 72, 72 }, HRail, 3); c.box({ 40, 40, 72, 72 }, 20, rgb(0x6B3A1C), rgb(0x1A1210)); c.triangle(67, 62, 67, 90, 90, 76, WHITE);
-    int on = scr == Live ? 2 : (scr == Shows || (scr == Details && back == Shows)) ? 1 : 0;
-    const char* names[3] = { "movies", "series", "live" };
-    for (int i = 0; i < 3; i++) {
-        float y = 150 + i * 108.f; bool a = i == on; hit({ 20, y, 112, 94 }, HRail, i);
-        if (a) { c.box({ 20, y, 112, 94 }, 18, rgb(0xFF9A4D, .30f)); c.border({ 20, y, 112, 94 }, 18, 2, rgb(0xFFB27A, .6f)); }
-        icon(c, i, 57, y + 14, .4f, a ? WHITE : SOFT);
+    hit({ 40, 40, 72, 72 }, HRail, 9); c.box({ 40, 40, 72, 72 }, 20, rgb(0x6B3A1C), rgb(0x1A1210)); c.triangle(67, 62, 67, 90, 90, 76, WHITE);
+    int on = scr == Search ? 0 : scr == Live ? 3 : scr == Guide ? 4 : (scr == Shows || (scr == Details && back == Shows)) ? 2 : 1;
+    const char* names[RAILS] = { "search", "movies", "series", "live", "guide", "settings" }; const int pics[RAILS] = { 3, 0, 1, 2, 4, 5 };
+    for (int i = 0; i < RAILS; i++) {
+        float y = 150 + i * 108.f; bool f = onRail && i == railAt, a = i == on; hit({ 20, y, 112, 94 }, HRail, i); Color k = f ? DARK : a ? WHITE : SOFT;
+        if (f) { c.shadow({ 20, y, 112, 94 }, 18, 20, rgb(0xE8772E, .5f)); c.box({ 20, y, 112, 94 }, 18, ACCENT); } else if (a) { c.box({ 20, y, 112, 94 }, 18, rgb(0xFF9A4D, .30f)); c.border({ 20, y, 112, 94 }, 18, 2, rgb(0xFFB27A, .6f)); }
+        if (pics[i] == 5) gear(c, 76, y + 34, k); else icon(c, pics[i], 57, y + 14, .4f, k);
         std::string n = t(names[i]); int size = c.measure(n, 18, Fonts::SemiBold) > 104 ? 15 : 18;
-        c.text(76 - std::min(104.f, c.measure(n, size, Fonts::SemiBold)) / 2, y + 78, n, size, Fonts::SemiBold, a ? WHITE : SOFT, 108);
+        c.text(76 - std::min(104.f, c.measure(n, size, Fonts::SemiBold)) / 2, y + 78, n, size, Fonts::SemiBold, k, 108);
     }
 }
 void App::drawMenu(Canvas& c) {
@@ -275,25 +311,28 @@ void App::drawLive(Canvas& c) {
     Rect b{ 190, 16, bw, 54 }; hit(b, HCats); c.box(b, 27, rgb(0xFFFFFF, .07f)); c.border(b, 27, 2, picking ? ACCENT : rgb(0xFFFFFF, .14f));
     c.text(b.x + 26, 53, label, 27, Fonts::SemiBold, WHITE); float ax = b.x + bw - 36;
     if (picking) c.triangle(ax - 8, 48, ax + 8, 48, ax, 38, WHITE); else c.triangle(ax - 8, 38, ax + 8, 38, ax, 48, WHITE);
-    c.text(b.x + bw + 34, 54, groups[group].empty() ? t("other") : groups[group], 34, Fonts::ExtraBold, WHITE, 1000);
+    c.text(b.x + bw + 34, 54, groupName(group), 34, Fonts::ExtraBold, WHITE, 1000);
     auto& list = inGroup[group];
     for (int i = chanRow * COLS; i < std::min((int)list.size(), (chanRow + ROWS) * COLS); i++) {
-        auto& ch = lib.live[list[i]]; bool f = i == chan && !onGroups && !picking;
+        auto& ch = lib.live[list[i]]; bool f = i == chan && !onGroups && !picking && !onRail;
         Rect r{ 190 + (i % COLS) * 284.f, 110 + (i / COLS - chanRow) * 284.f, 272, 272 }; hit(r, HChan, i);
         if (f) c.shadow(r, 22, 26, rgb(0xE8772E, .5f));
         c.box(r, 22, rgb(f ? 0x4A2C1A : 0x2A2523), rgb(f ? 0x2A1A12 : 0x171413)); c.border(r, 22, f ? 5.f : 1.f, f ? ACCENT : rgb(0xFFFFFF, .10f));
         c.text(r.x + 16, r.y + 32, std::to_string(list[i] + 1), 19, Fonts::SemiBold, SOFT);
+        if (liked.count(ch.url)) heart(c, r.x + r.w - 28, r.y + 26, .9f, ACCENT);
+        const Programs* pr = svc.guide ? svc.guide(list[i], false) : nullptr; const Program* on = pr ? programAt(*pr, unixNow()) : nullptr;
         auto img = svc.image && !ch.logo.empty() ? svc.image(ch.logo) : nullptr;
         if (img) c.image(*img, { r.x + 50, r.y + 36, 172, 104 }, 8, false);
-        c.paragraph(r.x + 14, r.y + (img ? 178 : 142), 244, ch.name, 29, Fonts::SemiBold, WHITE, 34, 2, true);
+        c.paragraph(r.x + 14, r.y + (img ? 178 : 142), 244, ch.name, 29, Fonts::SemiBold, WHITE, 34, on && img ? 1 : 2, true);
+        if (on) { float w = std::min(244.f, c.measure(on->title, 20, Fonts::Regular)); c.text(r.x + 136 - w / 2, r.y + 232, on->title, 20, Fonts::Regular, SOFT, 244); float q = (float)(unixNow() - on->start) / (float)(on->end - on->start); c.box({ r.x + 26, r.y + 248, 220, 6 }, 3, rgb(0xFFFFFF, .18f)); c.box({ r.x + 26, r.y + 248, 220 * std::clamp(q, 0.f, 1.f), 6 }, 3, ACCENT); }
     }
     Rect bar{ 190, 990, 1692, 74 }; c.box(bar, 28, rgb(0xFFFFFF, .05f)); c.border(bar, 28, 1, rgb(0xFFFFFF, .10f));
     c.clip({ bar.x + 10, bar.y, bar.w - 20, bar.h });
-    float total = 0, at = 0; for (int i = 0; i < (int)groups.size(); i++) { float w = c.measure(groups[i], 27, Fonts::Regular) + 72; if (i < group) at += w; total += w; if (total > at + 3000 && i > group) break; }
+    float total = 0, at = 0; for (int i = 0; i < (int)groups.size(); i++) { float w = c.measure(groupName(i), 27, Fonts::Regular) + 72; if (i < group) at += w; total += w; if (total > at + 3000 && i > group) break; }
     float x = bar.x + 16 - std::max(0.f, at - 500);
     for (int i = 0; i < (int)groups.size() && x < bar.x + bar.w; i++) {
-        float w = c.measure(groups[i], 27, Fonts::Regular) + 72;
-        if (x + w > bar.x) { bool on = i == group; hit({ x, bar.y, w, bar.h }, HGroup, i); if (on) c.box({ x + 4, bar.y + 9, w - 8, 56 }, 28, onGroups ? ACCENT : rgb(0xFF9A4D, .32f)); c.text(x + 36, bar.y + 47, groups[i], 27, on ? Fonts::SemiBold : Fonts::Regular, on && onGroups ? DARK : WHITE); }
+        float w = c.measure(groupName(i), 27, Fonts::Regular) + 72;
+        if (x + w > bar.x) { bool on = i == group; hit({ x, bar.y, w, bar.h }, HGroup, i); if (on) c.box({ x + 4, bar.y + 9, w - 8, 56 }, 28, onGroups ? ACCENT : rgb(0xFF9A4D, .32f)); c.text(x + 36, bar.y + 47, groupName(i), 27, on ? Fonts::SemiBold : Fonts::Regular, on && onGroups ? DARK : WHITE); }
         x += w;
     }
     c.unclip();
@@ -307,15 +346,20 @@ void App::drawPicker(Canvas& c) {
         Rect r{ p.x + 24 + (i % PICK_COLS) * w + 6, p.y + 21 + (i / PICK_COLS - first) * 66.f, w - 12, 60 }; bool f = i == pick; hit(r, HPick, i);
         c.box(r, 12, f ? ACCENT : rgb(0xFFFFFF, .06f)); if (i == group && !f) c.box({ r.x, r.y + 12, 5, 36 }, 2, ACCENT);
         std::string n = std::to_string(inGroup[i].size()); float nw = c.measure(n, 20, Fonts::Regular);
-        c.text(r.x + 20, r.y + 39, groups[i].empty() ? t("other") : groups[i], 24, Fonts::SemiBold, f ? DARK : WHITE, r.w - 60 - nw); c.text(r.x + r.w - 20 - nw, r.y + 38, n, 20, Fonts::Regular, f ? DARK : SOFT);
+        c.text(r.x + 20, r.y + 39, groupName(i), 24, Fonts::SemiBold, f ? DARK : WHITE, r.w - 60 - nw); c.text(r.x + r.w - 20 - nw, r.y + 38, n, 20, Fonts::Regular, f ? DARK : SOFT);
     }
 }
 void App::poster(Canvas& c, const Tile& x, Rect r, bool f) {
+    if (x.channel >= 0) {
+        auto& ch = lib.live[x.channel]; if (f) c.shadow(r, 20, 30, rgb(0xE8772E, .5f)); c.box(r, 20, rgb(0x2A2523), rgb(0x171413)); auto img = svc.image && !ch.logo.empty() ? svc.image(ch.logo) : nullptr;
+        if (img) c.image(*img, { r.x + 24, r.y + 60, r.w - 48, 120 }, 8, false); c.paragraph(r.x + 14, r.y + 236, r.w - 28, ch.name, 24, Fonts::SemiBold, WHITE, 30, 3, true); if (f) c.border({ r.x - 5, r.y - 5, r.w + 10, r.h + 10 }, 24, 5, ACCENT); return;
+    }
     const std::string& url = x.movie >= 0 ? lib.movies[x.movie].poster : lib.series[x.series].poster;
     if (f) c.shadow(r, 20, 30, rgb(0xE8772E, .5f));
     c.box(r, 20, rgb(0x3A2A22), rgb(0x1A1412));
     if (auto img = svc.image && !url.empty() ? svc.image(url) : nullptr) c.image(*img, r, 20, true);
     else c.paragraph(r.x + 16, r.y + r.h / 2, r.w - 32, tileTitle(x), 26, Fonts::SemiBold, SOFT, 32, 4, true);
+    if (heartOn(x)) { c.box({ r.x + 12, r.y + 12, 40, 40 }, 20, rgb(0x1A1210, .85f)); heart(c, r.x + 32, r.y + 32, 1, ACCENT); }
     bool done = x.movie >= 0 && history.seen(lib.movies[x.movie].id);
     if (done) { c.box({ r.x + r.w - 52, r.y + 12, 40, 40 }, 20, rgb(0x1A1210, .85f)); c.line(r.x + r.w - 42, r.y + 33, r.x + r.w - 35, r.y + 40, 4, ACCENT); c.line(r.x + r.w - 35, r.y + 40, r.x + r.w - 22, r.y + 25, 4, ACCENT); }
     if (x.progress > 0) { c.box({ r.x + 14, r.y + r.h - 22, r.w - 28, 8 }, 4, rgb(0, .6f)); c.box({ r.x + 14, r.y + r.h - 22, (r.w - 28) * x.progress, 8 }, 4, ACCENT); }
@@ -330,14 +374,7 @@ void App::drawRows(Canvas& c) {
     int y = x.movie >= 0 ? lib.movies[x.movie].year : lib.series[x.series].year; auto* d = svc.details ? svc.details(x.series >= 0, x.series >= 0 ? x.series : x.movie, false) : nullptr;
     std::string meta = y ? std::to_string(y) : ""; if (d) { if (!d->rating.empty()) meta += (meta.empty() ? "" : "   ·   ") + (d->ratingFrom.empty() ? "" : d->ratingFrom + " ") + d->rating; if (d->minutes) meta += (meta.empty() ? "" : "   ·   ") + std::to_string(d->minutes) + " min"; if (!d->genre.empty()) meta += (meta.empty() ? "" : "   ·   ") + d->genre; }
     c.text(LEFT, 270, meta, 24, Fonts::Regular, rgb(0xD9CFC6), 1100);
-    for (int i = row; i < (int)rows.size() && i < row + 2; i++) {
-        const Row& r = rows[i]; float top = 350 + (i - row) * 470.f;
-        c.text(LEFT, top + 10, r.title, 30, Fonts::ExtraBold, WHITE, 1500);
-        for (int k = r.first; k < std::min((int)r.tiles.size(), r.first + TILES + 1); k++) {
-            Rect p{ LEFT + (k - r.first) * 244.f, top + 34, 220, 330 }; bool f = i == row && k == r.focus; hit(p, HTile, i, k);
-            poster(c, r.tiles[k], p, f); c.text(p.x, p.y + 366, tileTitle(r.tiles[k]), 22, Fonts::SemiBold, WHITE, 220);
-        }
-    }
+    drawRowList(c, rows, row, LEFT, 350, TILES, !onRail);
 }
 void App::drawDetails(Canvas& c) {
     drawRail(c); clock(c, 1862);
@@ -355,19 +392,20 @@ void App::drawDetails(Canvas& c) {
         int n = (int)std::min<size_t>(show ? 5 : 8, d->cast.size()); float pw = show ? 126 : 150, ph = show ? 168 : 206, step = show ? 143 : 206, cx = show ? 1130 : LEFT, cy = show ? 128 : 758;
         if (!show) c.text(cx, 736, t("cast"), 24, Fonts::ExtraBold, rgb(0xFFB27A));
         for (int i = 0; i < n; i++) {
-            auto& p = d->cast[i]; Rect b{ cx + (float)i * step, cy, pw, ph }; c.box(b, 18, rgb(0x3A2A20), rgb(0x15110F)); auto im = svc.image && !p.photo.empty() ? svc.image(p.photo) : nullptr;
+            auto& p = d->cast[i]; Rect b{ cx + (float)i * step, cy, pw, ph }; hit(b, HCast, i); bool f = onCast && i == castAt && !onEpisodes; if (f) c.shadow(b, 18, 24, rgb(0xE8772E, .5f)); c.box(b, 18, rgb(0x3A2A20), rgb(0x15110F)); auto im = svc.image && !p.photo.empty() ? svc.image(p.photo) : nullptr;
             if (im) c.image(*im, b, 18, true); else { std::string a; for (size_t k = 0; k < p.name.size(); k++) if ((!k || p.name[k - 1] == ' ') && std::isupper((unsigned char)p.name[k]) && a.size() < 2) a += p.name[k]; c.text(b.x + pw / 2 - c.measure(a, 40, Fonts::ExtraBold) / 2, b.y + ph / 2 + 14, a, 40, Fonts::ExtraBold, rgb(0xFFB27A, .75f)); }
+            if (f) c.border({ b.x - 4, b.y - 4, b.w + 8, b.h + 8 }, 21, 4, ACCENT);
             c.text(b.x, b.y + ph + 28, p.name, show ? 17 : 20, Fonts::SemiBold, WHITE, step - 10); c.text(b.x, b.y + ph + 53, p.role, show ? 15 : 17, Fonts::Regular, SOFT, step - 10);
         }
     }
     if (show) y = std::max(y, 480.f); y = std::min(y, show ? 496.f : 600.f);
     std::string id; std::string what;
     if (show) { auto& e = lib.series[cur.series].episodes; if (episode < (int)e.size()) { id = e[episode].id; char b[32]; std::snprintf(b, sizeof b, ": S%02dE%02d", e[episode].season, e[episode].number); what = b; } } else id = lib.movies[cur.movie].id;
-    std::string names[2] = { t(history.resumeAt(id) > 0 ? "resume" : "watch") + what, t("restart") }; float bx = x;
-    for (int i = 0; i < 2; i++) {
-        bool f = button == i && !onEpisodes; float w = c.measure(names[i], 26, Fonts::SemiBold) + (i ? 64 : 100); Rect r{ bx, y, w, 64 }; hit(r, HButton, i);
-        if (f) c.shadow(r, 32, 26, rgb(0xE8772E, .45f)); c.box(r, 32, f ? ACCENT : rgb(0xFFFFFF, .09f)); float tx = r.x + 32; if (!i) { c.triangle(tx, y + 20, tx, y + 44, tx + 20, y + 32, f ? DARK : WHITE); tx += 36; }
-        c.text(tx, y + 41, names[i], 26, Fonts::SemiBold, f ? DARK : WHITE); bx += w + 18;
+    float bx = x; auto all = buttons();
+    for (int i = 0; i < (int)all.size(); i++) {
+        auto& b = all[i]; std::string name = b.second + (b.first ? "" : what); bool f = button == i && !onEpisodes && !onCast; float extra = b.first == 0 ? 36 : b.first == 2 ? 40 : 0, w = c.measure(name, 24, Fonts::SemiBold) + 60 + extra; Rect r{ bx, y, w, 64 }; hit(r, HButton, i);
+        if (f) c.shadow(r, 32, 26, rgb(0xE8772E, .45f)); c.box(r, 32, f ? ACCENT : rgb(0xFFFFFF, .09f)); float tx = r.x + 30; if (b.first == 0) c.triangle(tx, y + 20, tx, y + 44, tx + 20, y + 32, f ? DARK : WHITE); if (b.first == 2) heart(c, tx + 13, y + 33, 1, f ? DARK : heartOn(cur) ? ACCENT : WHITE);
+        c.text(tx + extra, y + 41, name, 24, Fonts::SemiBold, f ? DARK : WHITE); bx += w + 14;
     }
     if (!show) return;
     auto& s = lib.series[cur.series]; if (s.episodes.empty()) { c.text(LEFT, 700, t("empty"), 28, Fonts::Regular, SOFT); return; }
@@ -387,7 +425,7 @@ void App::drawDetails(Canvas& c) {
 void App::draw(Canvas& c) {
     hits.clear();
     if (wall.on) { background(c); Card keep = std::move(card); card = wall; drawCard(c); card = std::move(keep); hits.clear(); return; }
-    { const Tile* x = scr == Details ? &cur : (scr == Movies || scr == Shows) && !rows.empty() ? &rows[row].tiles[rows[row].focus] : nullptr; background(c, x, scr == Details); }
+    { const Tile* x = scr == Details ? &cur : scr == People && !roles.empty() ? &roles[rolesRow].tiles[roles[rolesRow].focus] : (scr == Movies || scr == Shows) && !rows.empty() ? &rows[row].tiles[rows[row].focus] : nullptr; background(c, x, scr == Details); }
     drawScreen(c);
     if (note.empty()) return;
     float w = std::min(1500.f, c.measure(note, 28, Fonts::SemiBold) + 80); Rect r{ 960 - w / 2, 960, w, 72 };
@@ -396,7 +434,7 @@ void App::draw(Canvas& c) {
 static void optionIcon(Canvas& c, int which, float x, float y, Color k) {                     // 36x36
     auto L = [&](float a, float b, float d, float e) { c.line(x + a * 1.5f, y + b * 1.5f, x + d * 1.5f, y + e * 1.5f, 2.8f, k); }; auto B = [&](float a, float b, float w, float h, float r) { c.border({ x + a * 1.5f - 1.4f, y + b * 1.5f - 1.4f, w * 1.5f + 2.8f, h * 1.5f + 2.8f }, r * 1.5f, 2.8f, k); };
     if (which == 0) { B(3, 5, 18, 12, 2); L(8, 21, 16, 21); L(12, 17, 12, 21); } else if (which == 1) { B(3, 3, 18, 18, 9); L(12, 7, 12, 12); L(12, 12, 15, 14); } else if (which == 2) { B(3, 5, 18, 14, 2); L(7, 14, 11, 14); L(13, 14, 17, 14); L(7, 10, 17, 10); }
-    else if (which == 3) { B(3, 3, 18, 18, 9); L(8, 12, 11, 15); L(11, 15, 16, 9); } else { B(3, 3, 18, 18, 9); L(12, 11, 12, 17); L(12, 7.4f, 12, 7.6f); }
+    else if (which == 3) { B(3, 3, 18, 18, 9); L(8, 12, 11, 15); L(11, 15, 16, 9); } else if (which == 5) { B(5, 11, 14, 10, 2); L(8, 11, 8, 7); L(16, 11, 16, 7); L(8, 7, 10, 4); L(10, 4, 14, 4); L(14, 4, 16, 7); } else { B(3, 3, 18, 18, 9); L(12, 11, 12, 17); L(12, 7.4f, 12, 7.6f); }
 }
 void App::drawQr(Canvas& c, const std::string& text, float x, float y, float size) {
     auto q = qrcodegen::QrCode::encodeText(text.c_str(), qrcodegen::QrCode::Ecc::MEDIUM); int n = q.getSize(); float k = std::floor(size / (float)(n + 4)), side = k * (float)(n + 4); Rect b{ x + (size - side) / 2, y + (size - side) / 2, side, side }; c.box(b, 16, rgb(0xFFFFFF));
@@ -451,5 +489,7 @@ void App::drawCard(Canvas& c) {
     if (!card.status.empty()) c.text(p.x + 70, p.y + 600, card.status, 28, Fonts::SemiBold, WHITE, w);
     if (!card.qr.empty()) drawQr(c, card.qr, p.x + p.w - 390, p.y + 150, 330);
 }
-void App::drawScreen(Canvas& c) { switch (scr) { case Menu: drawMenu(c); break; case Live: drawLive(c); break; case Movies: case Shows: drawRows(c); break; case Details: drawDetails(c); break; case Options: drawOptions(c); } }
+void App::drawScreen(Canvas& c) { switch (scr) { case Menu: drawMenu(c); break; case Live: drawLive(c); break; case Movies: case Shows: drawRows(c); break; case Details: drawDetails(c); break; case Options: drawOptions(c); break; case Search: drawSearch(c); break; case Guide: drawGuide(c); break; case People: drawPeople(c); }
+    if (reviewsOpen) drawReviews(c);
+    if (pinOpen) drawPin(c); }
 }

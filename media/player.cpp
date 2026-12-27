@@ -373,8 +373,8 @@ struct Player::Session {
 };
 
 struct Player::Sound {
-    std::mutex m; std::shared_ptr<Session> s; SDL_AudioDeviceID dev = 0;
-    static void more(void* o, Uint8* out, int n) { auto* me = (Sound*)o; std::shared_ptr<Session> s; { std::lock_guard l(me->m); s = me->s; } if (s) s->hear((int16_t*)out, n / 4); else std::memset(out, 0, (size_t)n); }
+    std::atomic<float> level{ 1 }; std::mutex m; std::shared_ptr<Session> s; SDL_AudioDeviceID dev = 0;
+    static void more(void* o, Uint8* out, int n) { auto* me = (Sound*)o; std::shared_ptr<Session> s; { std::lock_guard l(me->m); s = me->s; } if (s) { s->hear((int16_t*)out, n / 4); float v = me->level; if (v < .999f) for (int i = 0; i < n / 2; i++) ((int16_t*)out)[i] = (int16_t)((float)((int16_t*)out)[i] * v); } else std::memset(out, 0, (size_t)n); }
 };
 
 Player::Player(bool b, std::function<void(const std::string&)> l) : sound(std::make_unique<Sound>()), blueFirst(b), log(std::move(l)) { av_log_set_level(AV_LOG_QUIET); avformat_network_init(); }
@@ -392,6 +392,7 @@ void Player::open(const std::string& url, double from, bool live, Wish wish, con
     s->worker = std::thread([s, old] { s->run(); });
 }
 void Player::close() { if (!now) return; now->stop = true; { std::lock_guard l(now->m); now->st = Idle; now->cv.notify_all(); } std::lock_guard l(sound->m); sound->s = nullptr; }
+void Player::volume(float v) { sound->level = v; }
 void Player::pause(bool on) { if (!now) return; std::lock_guard l(now->m); if (on == now->paused) return; double c = now->clock(); now->paused = on; if (now->clockAt != NONE) now->setClock(c); }
 void Player::seek(double t) { if (!now) return; std::lock_guard l(now->m); if (now->live) return; if (now->dur > 0) t = std::min(t, now->dur - 2); now->seekTo = std::max(0.0, t); if (now->st == Ended) now->st = Buffering; now->cv.notify_all(); }
 void Player::chooseAudio(int i) { if (!now) return; std::lock_guard l(now->m); now->wantA = i; now->cv.notify_all(); }
