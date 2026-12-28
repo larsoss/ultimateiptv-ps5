@@ -1,7 +1,11 @@
 # Ultimate IPTV for PlayStation 5
 
 The PS5 version of [Ultimate IPTV](https://ultimateiptvapp.com): live TV, movies and series from **your own** playlist
-(M3U or Xtream Codes). The app contains no channels, movies or playlists.
+(M3U or Xtream Codes). The app contains no channels, movies or playlists: you get those from an IPTV provider of your own choice.
+
+<a href="https://recompstore.com/game/PPSA98686"><img src="https://recompstore.com/assets/press/badge-dark.svg" alt="Get it on RecompStore" height="56"></a>
+
+Also in the [ProsperoStore](https://prosperostore.net/app/PPSA98686/). Only for a jailbroken PS5.
 
 > **Status: 0.6.7, test build.** Live TV, movies and series play, with sound and subtitles. Not yet tried
 > on many streams.
@@ -29,13 +33,16 @@ watched in another app that works with Trakt counts too. You need a free Trakt a
 
 ## Install
 
-You need a PS5 that runs homebrew, with a loader for apps such as ShadowMountPlus. Download `PPSA98686.zip` from the
+You need a jailbroken PS5. The easy way: search for "Ultimate IPTV" in [RecompStore](https://recompstore.com/game/PPSA98686) or the
+[ProsperoStore](https://prosperostore.net/app/PPSA98686/) on the console. Updates come the same way.
+
+By hand, with a loader for apps such as ShadowMountPlus: download `PPSA98686.zip` from the
 [latest release](https://github.com/larsoss/ultimateiptv-ps5/releases/latest), unpack it and put the folder `PPSA98686` in
 `/data/homebrew` on the console. The app is then under Media. Close the app before you replace it with a newer version.
 
 ## Price
 
-Free for 3 days with everything. After that 6 months for €3.99, 1 year for €5.99 or €19.99 for life, for one PS5. Nothing renews by itself.
+Free for 3 days with everything, from the moment your first playlist has loaded. After that 6 months for €3.99, 1 year for €5.99 or €19.99 for life, for one PS5. Nothing renews by itself.
 The price is for the ready-made app and the licence service; the code stays free software (see Licence).
 
 ## Buttons
