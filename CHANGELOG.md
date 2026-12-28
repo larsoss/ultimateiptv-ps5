@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.8 (not released yet)
+
+- About: the app for Android and Windows is on our website, with a QR code to it. The page is now the same in every version of the app.
+- A console with a licence for life also tells whether there is a playlist, only yes or no.
+- Countries: groups like "EU | NL | SPORT" and "AM | USA | NEWS" are recognised by the country behind the part of the world.
+
 ## 0.6.7 (test build)
 
 - The app follows the language of the console: English, Dutch, German, French or Spanish, and English for every other language. Up to 0.6.6 it

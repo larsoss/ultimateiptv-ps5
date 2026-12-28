@@ -11,7 +11,17 @@ static const char* WORD[][2] = { { "GB", "UK" }, { "USA", "US" }, { "SRB", "RS" 
 static std::string upper(const std::string& s) { std::string r = s; for (size_t i = 0; i < r.size(); i++) { unsigned char c = (unsigned char)r[i]; if (c < 0x80) r[i] = (char)std::toupper(c); else if (c == 0xC3 && i + 1 < r.size()) { unsigned char d = (unsigned char)r[++i]; if (d >= 0xA0 && d <= 0xBE && d != 0xB7) r[i] = (char)(d - 0x20); } } return r; }
 static bool alnum(unsigned char c) { return c >= 0x80 ? false : std::isalnum(c) != 0; }
 std::string countryName(const std::string& c, bool nl) { for (auto& x : COUNTRY) if (c == x[0]) return x[nl ? 1 : 2]; return ""; }
+static std::string firstCode(const std::string& g);
+/** "EU | DE | SPORTS", "AM | USA | NEWS": a part of the world or a package comes first, the country after it. */
 std::string groupCode(const std::string& g) {
+    static const std::set<std::string> REGION{ "EU", "AM", "NA", "SA", "AS", "AF", "OC", "ME", "LA", "LAT", "LATAM", "ASIA", "AFRICA", "EUROPE", "AMERICA", "WORLD", "WW", "INT", "VIP", "UHD", "FHD", "HD", "SD", "4K", "8K" };
+    size_t i = 0; while (i < g.size() && !alnum((unsigned char)g[i])) i++;
+    size_t e = i; while (e < g.size() && alnum((unsigned char)g[e])) e++;
+    size_t n = e; while (n < g.size() && g[n] == ' ') n++;
+    if (e > i && n < g.size() && std::string("|:]-").find(g[n]) != std::string::npos && REGION.count(upper(g.substr(i, e - i)))) { std::string c = firstCode(g.substr(n + 1)); if (!countryName(c, true).empty()) return c; }
+    return firstCode(g);
+}
+static std::string firstCode(const std::string& g) {
     size_t i = 0; while (i < g.size() && !alnum((unsigned char)g[i])) i++;            // "|", "[", stars, flags
     size_t e = i; while (e < g.size()) { if (alnum((unsigned char)g[e])) e++; else if ((unsigned char)g[e] == 0xC3 && e + 1 < g.size()) e += 2; else break; }
     std::string w = g.substr(i, e - i), up = upper(w);
