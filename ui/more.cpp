@@ -9,6 +9,8 @@ namespace {
 const Color ACCENT = rgb(0xFF9A4D), DARK = rgb(0x1A0F08), WHITE = rgb(0xF6F1EC), SOFT = rgb(0xB9AEA4);
 constexpr float LEFT = 200, TIME_X = 560, TIME_W = 1320; constexpr int RAILS = 6, GUIDE = 8, FOUND = 5, SPAN = 9000;       // 2.5 hours
 const std::string KEYS = "abcdefghijklmnopqrstuvwxyz0123456789";          // then: space, one back, clear
+static char keyLetter(int i, bool rtl) { return KEYS[(size_t)(rtl ? i / 6 * 6 + 5 - i % 6 : i)]; }          // the letters stay a b c from left to right
+static int pinDigit(int i, bool rtl) { return rtl && i < 9 ? i / 3 * 3 + 3 - i % 3 : i + 1; }
 /** For searching: small letters, no accents, no marks. */
 std::string fold(std::string_view s) {
     static const char* A = "aaaaaaaceeeeiiiidnooooo ouuuuyty";            // U+00E0…
@@ -90,13 +92,13 @@ void App::keySearch(Key k) {
     int last = 36 + 2;                                                                       // six in a row; the last row has three wide ones
     if (dx) { if (keyAt >= 36) { if (dx > 0 && keyAt == last) onFound = !found.empty(); else keyAt = std::clamp(keyAt + dx, 36, last); } else if (dx > 0 && keyAt % 6 == 5) onFound = !found.empty(); else keyAt += dx; }
     else if (dy > 0) keyAt = keyAt >= 36 ? keyAt : keyAt >= 30 ? 36 + (keyAt - 30) / 2 : keyAt + 6; else if (dy < 0) keyAt = keyAt >= 36 ? 30 + (keyAt - 36) * 2 : std::max(keyAt - 6, keyAt % 6);
-    else if (k == Key::Ok) { if (keyAt < 36) query += KEYS[keyAt]; else if (keyAt == 36) { if (!query.empty() && query.back() != ' ') query += ' '; } else if (keyAt == 37) { keySearch(Key::Categories); return; } else query.clear(); find(); }
+    else if (k == Key::Ok) { if (keyAt < 36) query += keyLetter(keyAt, rtl()); else if (keyAt == 36) { if (!query.empty() && query.back() != ' ') query += ' '; } else if (keyAt == 37) { keySearch(Key::Categories); return; } else query.clear(); find(); }
 }
 void App::drawSearch(Canvas& c) {
     drawRail(c); clock(c, 1862); Rect b{ LEFT, 60, 500, 76 }; c.box(b, 24, rgb(0xFFFFFF, .08f)); c.border(b, 24, 2, rgb(0xFFFFFF, .16f)); if (query.empty()) c.text(b.x + 26, b.y + 48, t("typehere"), 25, Fonts::Regular, SOFT, 450); else { float w = c.measure(query, 34, Fonts::SemiBold), o = std::max(0.f, w - 430); c.clip({ b.x + 20, b.y, 460, b.h }); c.text(b.x + 26 - o, b.y + 50, query, 34, Fonts::SemiBold, WHITE); c.box({ b.x + 32 + w - o, b.y + 18, 3, 40 }, 1, ACCENT); c.unclip(); }
     for (int i = 0; i < 39; i++) {
         Rect r = i < 36 ? Rect{ LEFT + (i % 6) * 84.f, 170 + (i / 6) * 84.f, 76, 76 } : Rect{ LEFT + (i - 36) * 168.f, 674, 160, 76 }; bool f = !onFound && !onRail && i == keyAt; hit(r, HKey, i); if (f) c.shadow(r, 18, 18, rgb(0xE8772E, .5f)); c.box(r, 18, f ? ACCENT : rgb(0xFFFFFF, .07f));
-        std::string s = i < 36 ? std::string(1, KEYS[i]) : i == 36 ? t("space") : i == 37 ? "" : t("clear"); int z = i < 36 ? 32 : 23; Color k = f ? DARK : WHITE; float x = r.x + r.w / 2; if (i == 37) { c.line(x - 18, r.y + 38, x + 18, r.y + 38, 4, k); c.line(x - 18, r.y + 38, x - 6, r.y + 26, 4, k); c.line(x - 18, r.y + 38, x - 6, r.y + 50, 4, k); } else c.text(x - c.measure(s, z, Fonts::SemiBold) / 2, r.y + (i < 36 ? 49 : 46), s, z, Fonts::SemiBold, k);
+        std::string s = i < 36 ? std::string(1, keyLetter(i, rtl())) : i == 36 ? t("space") : i == 37 ? "" : t("clear"); int z = i < 36 ? 32 : 23; Color k = f ? DARK : WHITE; float x = r.x + r.w / 2; if (i == 37) { c.line(x - 18, r.y + 38, x + 18, r.y + 38, 4, k); c.line(x - 18, r.y + 38, x - 6, r.y + 26, 4, k); c.line(x - 18, r.y + 38, x - 6, r.y + 50, 4, k); } else c.text(x - c.measure(s, z, Fonts::SemiBold) / 2, r.y + (i < 36 ? 49 : 46), s, z, Fonts::SemiBold, k);
     }
     if (found.empty()) { if (fold(query).size() > 1) c.text(780, 200, t("nothing"), 30, Fonts::Regular, SOFT, 1000); return; }
     c.clip({ 750, 0, 1170, 1080 }); drawRowList(c, found, foundRow, 780, 130, FOUND, onFound && !onRail); c.unclip();
@@ -160,11 +162,11 @@ void App::drawReviews(Canvas& c) {
 void App::keyPin(Key k) {
     int dx = k == Key::Right ? 1 : k == Key::Left ? -1 : 0, dy = k == Key::Down ? 1 : k == Key::Up ? -1 : 0; if (k == Key::Back) { pinOpen = false; return; }                // 1 2 3 / 4 5 6 / 7 8 9 / back 0
     if (dx) { int n = pinAt + dx; if (n >= 0 && n < 11 && n / 3 == pinAt / 3) pinAt = n; } else if (dy) { int n = pinAt + dy * 3; if (n >= 0 && n < 11) pinAt = n; else if (n == 11) pinAt = 10; }
-    else if (k == Key::Ok) { if (pinAt == 9) { if (!pin.empty()) pin.pop_back(); } else pin += pinAt == 10 ? '0' : (char)('1' + pinAt); if (pin.size() == 4) { pinOpen = false; std::string p = pin, i = pinId; pin.clear(); if (onPin) onPin(i, p); } }
+    else if (k == Key::Ok) { if (pinAt == 9) { if (!pin.empty()) pin.pop_back(); } else pin += pinAt == 10 ? '0' : (char)('0' + pinDigit(pinAt, rtl())); if (pin.size() == 4) { pinOpen = false; std::string p = pin, i = pinId; pin.clear(); if (onPin) onPin(i, p); } }
 }
 void App::drawPin(Canvas& c) {
     hits.clear(); hit({ 0, 0, 1920, 1080 }, HBack); c.box({ 0, 0, 1920, 1080 }, 0, rgb(0, .7f)); Rect p{ 690, 170, 540, 740 }; hit(p, HNothing); c.shadow(p, 40, 50, rgb(0, .8f)); c.box(p, 40, rgb(0x1F1A16)); c.border(p, 40, 2, rgb(0xFFFFFF, .16f)); c.paragraph(p.x + 40, p.y + 70, p.w - 80, pinTitle, 32, Fonts::ExtraBold, WHITE, 40, 2, true);
     for (int i = 0; i < 4; i++) { Rect d{ 960 - 124 + i * 68.f, p.y + 140, 44, 44 }; if (i < (int)pin.size()) c.box(d, 22, ACCENT); c.border(d, 22, 3, i < (int)pin.size() ? ACCENT : SOFT); }
-    for (int i = 0; i < 11; i++) { Rect r{ 960 - 192 + (i % 3) * 132.f, p.y + 230 + (i / 3) * 120.f, 120, 104 }; bool f = i == pinAt; hit(r, HPin, i); c.box(r, 24, f ? ACCENT : rgb(0xFFFFFF, .08f)); Color k = f ? DARK : WHITE; float x = r.x + 60, y = r.y + 52; if (i == 9) { c.line(x - 18, y, x + 18, y, 4, k); c.line(x - 18, y, x - 6, y - 12, 4, k); c.line(x - 18, y, x - 6, y + 12, 4, k); } else { std::string s = i == 10 ? "0" : std::to_string(i + 1); c.text(x - c.measure(s, 40, Fonts::ExtraBold) / 2, r.y + 66, s, 40, Fonts::ExtraBold, k); } }
+    for (int i = 0; i < 11; i++) { Rect r{ 960 - 192 + (i % 3) * 132.f, p.y + 230 + (i / 3) * 120.f, 120, 104 }; bool f = i == pinAt; hit(r, HPin, i); c.box(r, 24, f ? ACCENT : rgb(0xFFFFFF, .08f)); Color k = f ? DARK : WHITE; float x = r.x + 60, y = r.y + 52; if (i == 9) { c.line(x - 18, y, x + 18, y, 4, k); c.line(x - 18, y, x - 6, y - 12, 4, k); c.line(x - 18, y, x - 6, y + 12, 4, k); } else { std::string s = i == 10 ? "0" : std::to_string(pinDigit(i, rtl())); c.text(x - c.measure(s, 40, Fonts::ExtraBold) / 2, r.y + 66, s, 40, Fonts::ExtraBold, k); } }
 }
 }

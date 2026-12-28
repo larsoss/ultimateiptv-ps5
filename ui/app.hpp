@@ -61,6 +61,7 @@ public:
     void setLibrary(Library l);
     void setFilms(std::vector<Movie> movies, std::vector<Series> series);   // the channels stay as they are
     void setLanguage(const std::string& code);
+    bool rtl() const { return lang == "ar"; }                                  // written from right to left: the whole screen is the other way round
     void key(Key k);
     void draw(Canvas& c);
     History history;

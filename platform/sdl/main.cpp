@@ -99,10 +99,15 @@ private:
 };
 static bool ownPage = true;                                                    // the page for the phone is on the console itself, not on the website
 static std::string net(std::string s) {
-    if (!ownPage) for (std::string x : { " Je telefoon moet op hetzelfde netwerk zitten.", " Your phone has to be on the same network.", " Das Handy muss im selben Netzwerk sein.", ", connecté au même réseau", " Le téléphone doit être sur le même réseau.", ", en la misma red", " El móvil debe estar en la misma red." }) if (size_t i = s.find(x); i != std::string::npos) s.erase(i, x.size());
+    if (!ownPage) for (std::string x : { " Je telefoon moet op hetzelfde netwerk zitten.", " Your phone has to be on the same network.", " Das Handy muss im selben Netzwerk sein.", ", connecté au même réseau", " Le téléphone doit être sur le même réseau.", ", en la misma red", " El móvil debe estar en la misma red.", " O celular precisa estar na mesma rede.", " Telefonunuz aynı ağda olmalı.", " يجب أن يكون هاتفك على الشبكة نفسها." }) if (size_t i = s.find(x); i != std::string::npos) s.erase(i, x.size());
     return s;
 }
-static std::string say(const std::string& lang, const char* nl, const char* en, const char* de, const char* fr, const char* es) { return lang == "nl" ? nl : lang == "de" ? de : lang == "fr" ? fr : lang == "es" ? es : en; }
+#include "core/more-languages.inc"
+static std::string say(const std::string& lang, const char* nl, const char* en, const char* de, const char* fr, const char* es) {
+    int col = lang == "pt" ? 1 : lang == "tr" ? 2 : lang == "ar" ? 3 : 0;
+    if (col) { static const auto rows = [] { std::unordered_map<std::string, const char* const*> m; for (auto& r : MORE_LANGUAGES) m[r[0]] = r; return m; }(); auto i = rows.find(en); return i == rows.end() ? en : i->second[col]; }
+    return lang == "nl" ? nl : lang == "de" ? de : lang == "fr" ? fr : lang == "es" ? es : en;
+}
 #define L5(...) say(lang, __VA_ARGS__)
 
 /** What was chosen in Settings. */
@@ -179,7 +184,7 @@ static std::string systemLanguage() {
 #else
     const char* e = std::getenv("ULTIMATEIPTV_SYSTEM_LANGUAGE"); n = e ? std::atoi(e) : 6;
 #endif
-    std::string l = bad ? "en" : n == 6 ? "nl" : n == 4 ? "de" : n == 2 || n == 22 ? "fr" : n == 3 || n == 20 ? "es" : "en";
+    std::string l = bad ? "en" : n == 6 ? "nl" : n == 4 ? "de" : n == 2 || n == 22 ? "fr" : n == 3 || n == 20 ? "es" : n == 7 || n == 17 ? "pt" : n == 19 ? "tr" : n == 21 ? "ar" : "en";
     LOG("language of the console: %d%s: %s", n, bad ? " (no answer)" : "", l.c_str()); return l;
 }
 
@@ -314,7 +319,7 @@ private:
     std::string offsetText() const { char b[32]; std::snprintf(b, sizeof b, "%+.1f s", online.offset / 1000.0); return L5("Gelijkzetten", "Timing", "Versatz", "Décalage", "Ajuste") + "  " + b; }
     void search(bool use) {
         if (online.busy || osKey.empty()) return;
-        online.busy = true; online.error.clear(); online.lang = prefs.subtitleLang(lang); Title t = cleanTitle(play.name, play.year); t.season = play.season; t.episode = play.number; int mine = turn; std::string l = online.lang == "pt" ? "pt-pt" : online.lang == "zh" ? "zh-cn" : online.lang;
+        online.busy = true; online.error.clear(); online.lang = prefs.subtitleLang(lang); Title t = cleanTitle(play.name, play.year); t.season = play.season; t.episode = play.number; int mine = turn; std::string l = online.lang == "pt" ? "pt-br" : online.lang == "zh" ? "zh-cn" : online.lang;
         web.post([this, t, l, mine, use, key = osKey] {
             std::string e; auto found = findSubtitles(web.web(), key, t, l, e); LOG("subtitles online: %zu found %s", found.size(), e.c_str());
             later.post([this, found, e, mine, use] { if (mine != turn) return; online.busy = false; online.searched = true; online.list = found; online.error = e; if (use && !found.empty()) take(0); if (tracks) openTracks(); changed = true; });
@@ -500,10 +505,10 @@ int main(int, char**) { STEP("main");
 
     // ---- settings
     static const std::vector<std::string> LANGS = { "nl", "en", "de", "fr", "es", "it", "pt", "pl", "tr", "ar", "ru", "uk", "sv", "da", "no", "fi", "ro", "hu", "cs", "el", "bg", "hr", "sr", "he", "ja", "ko", "zh" };
-    static const std::vector<std::string> APP = { "nl", "en", "de", "fr", "es" };
+    static const std::vector<std::string> APP = { "nl", "en", "de", "fr", "es", "pt", "tr", "ar" };
     std::string setupAddress; License license; std::string deviceId; long long licenseAt = 0, paidAt = 0, noticeSeen = 0, noticeAt = 0; bool toldUpdate = false, askingPaid = false, askingNotice = false; Card noticeCard; auto nowMs = [] { return (long long)std::time(nullptr) * 1000; };
     license.load(readFile(folder() + "/license.json"));
-    auto count = [&](size_t n) { std::string s = std::to_string(n); for (int i = (int)s.size() - 3; i > 0; i -= 3) s.insert((size_t)i, account.lang == "en" ? "," : account.lang == "fr" ? " " : "."); return s; };
+    auto count = [&](size_t n) { std::string s = std::to_string(n); for (int i = (int)s.size() - 3; i > 0; i -= 3) s.insert((size_t)i, account.lang == "en" || account.lang == "ar" ? "," : account.lang == "fr" ? " " : "."); return s; };
     auto day = [&](long long ms) { std::time_t t = (std::time_t)(ms / 1000); std::tm l{}; localtime_r(&t, &l); char b[40]; std::snprintf(b, sizeof b, "%02d-%02d-%04d", l.tm_mday, l.tm_mon + 1, l.tm_year + 1900); return std::string(b); };
     auto euro = [&](std::string v) { if (account.lang != "en") std::replace(v.begin(), v.end(), '.', ','); return "€ " + v; };
     auto licenseText = [&] {
@@ -611,7 +616,7 @@ int main(int, char**) { STEP("main");
     applyFilter();
     auto pickCountries = [&](bool live) {
         const std::string lang = account.lang; std::unordered_map<std::string, int> n; for (auto& g : groupsOf(live)) { std::string c = groupCode(g.first); n[c.empty() ? "-" : c]++; } auto& f = live ? prefs.live : prefs.films;
-        std::vector<std::pair<std::string, int>> l(n.begin(), n.end()); std::string own = lang == "en" ? "UK" : lang == "nl" ? "NL" : lang == "de" ? "DE" : lang == "fr" ? "FR" : "ES"; auto rank = [&](const std::string& c) { return f.want.count(c) ? 0 : c == own ? 1 : c == "BE" && lang == "nl" ? 2 : c == "ALL" ? 3 : c == "-" ? 9 : 5; };
+        std::vector<std::pair<std::string, int>> l(n.begin(), n.end()); std::string own = lang == "en" ? "UK" : lang == "nl" ? "NL" : lang == "de" ? "DE" : lang == "fr" ? "FR" : lang == "pt" ? "BR" : lang == "tr" ? "TR" : lang == "ar" ? "AR" : "ES"; auto rank = [&](const std::string& c) { return f.want.count(c) ? 0 : c == own ? 1 : c == "BE" && lang == "nl" ? 2 : c == "ALL" ? 3 : c == "-" ? 9 : 5; };
         std::sort(l.begin(), l.end(), [&](auto& a, auto& b) { int x = rank(a.first), y = rank(b.first); return x != y ? x < y : a.second != b.second ? a.second > b.second : a.first < b.first; });
         pickCodes = { "" }; std::vector<std::string> names{ L5("Alles tonen", "Show all", "Alle anzeigen", "Tout afficher", "Mostrar todo") }; std::vector<bool> on{ f.want.empty() };
         for (auto& [c, k] : l) { std::string x = countryName(c, lang == "nl"); names.push_back((c == "-" ? L5("Overig, zonder land", "Other, without a country", "Sonstige, ohne Land", "Autres, sans pays", "Otros, sin país") : x.empty() ? c : x + "  (" + c + ")") + "  ·  " + std::to_string(k) + (k == 1 ? L5(" groep", " group", " Gruppe", " groupe", " grupo") : L5(" groepen", " groups", " Gruppen", " groupes", " grupos"))); pickCodes.push_back(c); on.push_back(f.want.count(c)); }

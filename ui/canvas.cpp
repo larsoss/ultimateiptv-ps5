@@ -90,7 +90,7 @@ static inline uint32_t blend(uint32_t d, const Color& c) {
 }
 template <class F> void Canvas::shade(Rect r, F f) {
     int x0 = std::max(cx0, (int)std::floor(r.x)), x1 = std::min(cx1, (int)std::ceil(r.x + r.w)), y0 = std::max(cy0, (int)std::floor(r.y)), y1 = std::min(cy1, (int)std::ceil(r.y + r.h));
-    for (int y = y0; y < y1; y++) { uint32_t* p = &px[(size_t)y * w]; for (int x = x0; x < x1; x++) { Color c = f(x + .5f, y + .5f); if (c.a > .002f) p[x] = blend(p[x], c); } }
+    for (int y = y0; y < y1; y++) { uint32_t* p = &px[(size_t)y * w]; for (int x = x0; x < x1; x++) { int o = column(x); if (o < 0 || o >= w) continue; Color c = f(x + .5f, y + .5f); if (c.a > .002f) p[o] = blend(p[o], c); } }
 }
 void Canvas::clear(Color c) { std::fill(px.begin(), px.end(), blend(0, c)); }
 static inline float sdBox(float x, float y, const Rect& r, float rad) {
@@ -120,6 +120,7 @@ void Canvas::line(float x1, float y1, float x2, float y2, float lw, Color c) {
         float t = len > 0 ? std::clamp(((x - x1) * dx + (y - y1) * dy) / len, 0.f, 1.f) : 0, ex = x - x1 - dx * t, ey = y - y1 - dy * t; Color k = c; k.a *= edge(std::sqrt(ex * ex + ey * ey) - lw / 2); return k; });
 }
 void Canvas::triangle(float x1, float y1, float x2, float y2, float x3, float y3, Color c) {
+    if (mirror && !held) { float m = std::min({ x1, x2, x3 }) + std::max({ x1, x2, x3 }); x1 = m - x1; x2 = m - x2; x3 = m - x3; }
     auto side = [](float ax, float ay, float bx, float by, float x, float y) { float dx = bx - ax, dy = by - ay; return ((x - ax) * dy - (y - ay) * dx) / std::sqrt(dx * dx + dy * dy); };
     float sign = side(x1, y1, x2, y2, x3, y3) > 0 ? -1.f : 1.f;
     float l = std::min({ x1, x2, x3 }), t = std::min({ y1, y2, y3 });
@@ -132,6 +133,7 @@ void Canvas::image(const Image& im, Rect r, float rad, bool cover) {
     float ox = r.x + (r.w - im.w * s) / 2, oy = r.y + (r.h - im.h * s) / 2;
     int step = std::max(1, (int)(1 / s));                         // large pictures: average instead of picking one pixel
     shade(r, [&](float x, float y) {
+        if (mirror && !held) x = 2 * r.x + r.w - x;
         float u = (x - ox) / s, v = (y - oy) / s;
         if (u < 0 || v < 0 || u >= im.w || v >= im.h) return Color{ 0, 0, 0, 0 };
         float R = 0, G = 0, B = 0, A = 0; int n = 0;
@@ -147,13 +149,14 @@ void Canvas::backdrop(const Image& im, Rect r, float op, bool page) {
     float s = std::max(r.w / im.w, r.h / im.h), ox = r.x + (r.w - im.w * s) / 2, oy = r.y + (r.h - im.h * s) * (im.h > im.w ? .18f : .5f);
     shade(r, [&](float x, float y) {
         float a = page ? std::clamp((x - r.x) / (r.w * .6f), 0.f, 1.f) : std::clamp((1 - std::hypot((r.x + r.w - x) / r.w, (y - r.y) / r.h)) * 2, 0.f, 1.f); a *= op; if (a <= 0) return Color{ 0, 0, 0, 0 };
+        if (mirror && !held) x = 2 * r.x + r.w - x;
         float u = (x - ox) / s - .5f, v = (y - oy) / s - .5f; int iu = (int)std::floor(u), iv = (int)std::floor(v); float fu = u - (float)iu, fv = v - (float)iv, c[3] = {};
         auto add = [&](int i, int j, float f) { uint32_t p = im.px[(size_t)std::clamp(j, 0, im.h - 1) * im.w + std::clamp(i, 0, im.w - 1)]; c[0] += (p >> 16 & 255) * f; c[1] += (p >> 8 & 255) * f; c[2] += (p & 255) * f; };
         add(iu, iv, (1 - fu) * (1 - fv)); add(iu + 1, iv, fu * (1 - fv)); add(iu, iv + 1, (1 - fu) * fv); add(iu + 1, iv + 1, fu * fv);
         return Color{ c[0] / 255, c[1] / 255, c[2] / 255, a };
     });
 }
-float Canvas::measure(std::string_view in, int size, Fonts::Weight wt) { const std::string s = drawOrder(in); float x = 0; for (size_t i = 0; i < s.size();) x += fonts.glyph(nextCodepoint(s, i), wt, size).advance; return x; }
+float Canvas::measure(std::string_view in, int size, Fonts::Weight wt) { const std::string s = drawOrder(in, mirror); float x = 0; for (size_t i = 0; i < s.size();) x += fonts.glyph(nextCodepoint(s, i), wt, size).advance; return x; }
 float Canvas::text(float x, float base, std::string_view s, int size, Fonts::Weight wt, Color c, float maxW) {
     std::string cut;
     if (maxW > 0 && measure(s, size, wt) > maxW) {
@@ -161,15 +164,16 @@ float Canvas::text(float x, float base, std::string_view s, int size, Fonts::Wei
         for (size_t i = 0; i < s.size();) { used += fonts.glyph(nextCodepoint(s, i), wt, size).advance; if (used > room) break; end = i; }
         s = cut = trim(s.substr(0, end)) + "…";
     }
-    float sx = x; const std::string v = drawOrder(s); s = v;
+    float sx = x; const std::string v = drawOrder(s, mirror); s = v; int l = cx0, e = cx1;
+    if (held) { x += (float)shift; l += shift; e += shift; } else if (mirror) { x = (float)w - x - measure(s, size, wt); l = w - cx1; e = w - cx0; } float from = x;
     for (size_t i = 0; i < s.size();) {
         const auto& g = fonts.glyph(nextCodepoint(s, i), wt, size);
         int gx = (int)std::lround(x) + g.x, gy = (int)std::lround(base) + g.y;
-        for (int j = std::max(0, cy0 - gy); j < g.h && gy + j < cy1; j++) for (int k = std::max(0, cx0 - gx); k < g.w && gx + k < cx1; k++)
+        for (int j = std::max(0, cy0 - gy); j < g.h && gy + j < cy1; j++) for (int k = std::max(0, l - gx); k < g.w && gx + k < e; k++)
             if (uint8_t a = g.a[(size_t)j * g.w + k]) { Color q = c; q.a *= a / 255.f; auto& p = px[(size_t)(gy + j) * w + gx + k]; p = blend(p, q); }
         x += g.advance;
     }
-    return x - sx;
+    (void)sx; return x - from;
 }
 float Canvas::paragraph(float x, float base, float width, std::string_view s, int size, Fonts::Weight wt, Color c, int lh, int maxLines, bool center) {
     std::vector<std::string> lines; std::string cur;

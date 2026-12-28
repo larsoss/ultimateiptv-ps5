@@ -17,7 +17,10 @@ const std::map<std::string, std::map<std::string, std::string>> TEXTS = {
     { "nl", { { "scan", "Je lijst instellen: scan de QR-code met je telefoon" }, { "loading", "Laden…" }, { "noreviews", "Er zijn nog geen recensies" }, { "back", "Terugkijken" }, { "later", "Straks" }, { "nowon", "Nu" }, { "noguide", "Geen programma-informatie" }, { "nothing", "Niets gevonden in je lijst" }, { "typehere", "Typ een titel of zender" }, { "clear", "wissen" }, { "space", "spatie" }, { "channels", "Zenders" }, { "forget", "Uit Verder kijken" }, { "reviews", "Recensies" }, { "favorite", "Favoriet" }, { "favorites", "Favorieten" }, { "guide", "Tv-gids" }, { "search", "Zoeken" }, { "cast", "Hoofdrollen" }, { "settings", "Instellingen" }, { "movies", "Films" }, { "series", "Series" }, { "live", "Live TV" }, { "cats", "Categorieën" }, { "continue", "Verder kijken" }, { "watch", "Kijken" }, { "resume", "Verder" }, { "restart", "Vanaf het begin" }, { "season", "Seizoen" }, { "empty", "Hier staat niets in je lijst" }, { "other", "Overig" }, { "setup", "Je lijst instellen: open op je telefoon of pc" } } },
     { "de", { { "scan", "Playlist einrichten: Scanne den QR-Code mit dem Handy" }, { "loading", "Laden…" }, { "noreviews", "Noch keine Rezensionen" }, { "back", "Zurückschauen" }, { "later", "Danach" }, { "nowon", "Jetzt" }, { "noguide", "Keine Programminformationen" }, { "nothing", "Nichts in deiner Liste gefunden" }, { "typehere", "Titel oder Sender eingeben" }, { "clear", "löschen" }, { "space", "Leerz." }, { "channels", "Sender" }, { "forget", "Aus Weiterschauen" }, { "reviews", "Rezensionen" }, { "favorite", "Favorit" }, { "favorites", "Favoriten" }, { "guide", "TV-Guide" }, { "search", "Suche" }, { "cast", "Besetzung" }, { "settings", "Einstellungen" }, { "movies", "Filme" }, { "series", "Serien" }, { "live", "Live-TV" }, { "cats", "Kategorien" }, { "continue", "Weiterschauen" }, { "watch", "Ansehen" }, { "resume", "Weiter" }, { "restart", "Von Anfang an" }, { "season", "Staffel" }, { "empty", "Hier ist nichts in deiner Liste" }, { "other", "Sonstige" }, { "setup", "Liste einrichten: am Handy oder PC öffnen" } } },
     { "fr", { { "scan", "Configure ta liste : scanne le QR code avec ton téléphone" }, { "loading", "Chargement…" }, { "noreviews", "Pas encore de critiques" }, { "back", "Revoir" }, { "later", "Ensuite" }, { "nowon", "Maintenant" }, { "noguide", "Pas d’informations" }, { "nothing", "Rien trouvé dans ta liste" }, { "typehere", "Saisis un titre ou une chaîne" }, { "clear", "effacer" }, { "space", "espace" }, { "channels", "Chaînes" }, { "forget", "Retirer de Continuer" }, { "reviews", "Critiques" }, { "favorite", "Favori" }, { "favorites", "Favoris" }, { "guide", "Guide TV" }, { "search", "Recherche" }, { "cast", "Distribution" }, { "settings", "Réglages" }, { "movies", "Films" }, { "series", "Séries" }, { "live", "TV en direct" }, { "cats", "Catégories" }, { "continue", "Continuer" }, { "watch", "Regarder" }, { "resume", "Reprendre" }, { "restart", "Depuis le début" }, { "season", "Saison" }, { "empty", "Rien ici dans ta liste" }, { "other", "Autres" }, { "setup", "Pour régler ta liste, ouvre sur ton téléphone ou PC" } } },
-    { "es", { { "scan", "Configura tu lista: escanea el código QR con el móvil" }, { "loading", "Cargando…" }, { "noreviews", "Aún no hay reseñas" }, { "back", "Ver de nuevo" }, { "later", "Después" }, { "nowon", "Ahora" }, { "noguide", "Sin información" }, { "nothing", "No se ha encontrado nada en tu lista" }, { "typehere", "Escribe un título o un canal" }, { "clear", "borrar" }, { "space", "espacio" }, { "channels", "Canales" }, { "forget", "Quitar de Seguir viendo" }, { "reviews", "Reseñas" }, { "favorite", "Favorito" }, { "favorites", "Favoritos" }, { "guide", "Guía TV" }, { "search", "Buscar" }, { "cast", "Reparto" }, { "settings", "Ajustes" }, { "movies", "Películas" }, { "series", "Series" }, { "live", "TV en directo" }, { "cats", "Categorías" }, { "continue", "Seguir viendo" }, { "watch", "Ver" }, { "resume", "Continuar" }, { "restart", "Desde el principio" }, { "season", "Temporada" }, { "empty", "No hay nada aquí en tu lista" }, { "other", "Otros" }, { "setup", "Para configurar tu lista, abre en tu móvil o PC" } } } };
+    { "es", { { "scan", "Configura tu lista: escanea el código QR con el móvil" }, { "loading", "Cargando…" }, { "noreviews", "Aún no hay reseñas" }, { "back", "Ver de nuevo" }, { "later", "Después" }, { "nowon", "Ahora" }, { "noguide", "Sin información" }, { "nothing", "No se ha encontrado nada en tu lista" }, { "typehere", "Escribe un título o un canal" }, { "clear", "borrar" }, { "space", "espacio" }, { "channels", "Canales" }, { "forget", "Quitar de Seguir viendo" }, { "reviews", "Reseñas" }, { "favorite", "Favorito" }, { "favorites", "Favoritos" }, { "guide", "Guía TV" }, { "search", "Buscar" }, { "cast", "Reparto" }, { "settings", "Ajustes" }, { "movies", "Películas" }, { "series", "Series" }, { "live", "TV en directo" }, { "cats", "Categorías" }, { "continue", "Seguir viendo" }, { "watch", "Ver" }, { "resume", "Continuar" }, { "restart", "Desde el principio" }, { "season", "Temporada" }, { "empty", "No hay nada aquí en tu lista" }, { "other", "Otros" }, { "setup", "Para configurar tu lista, abre en tu móvil o PC" } } },
+    { "pt", { { "scan", "Configure a sua lista: escaneie o QR code com o celular" }, { "loading", "Carregando…" }, { "noreviews", "Ainda não há críticas" }, { "back", "Rever" }, { "later", "Depois" }, { "nowon", "Agora" }, { "noguide", "Sem informações do programa" }, { "nothing", "Nada encontrado na sua lista" }, { "typehere", "Digite um título ou um canal" }, { "clear", "apagar" }, { "space", "espaço" }, { "channels", "Canais" }, { "forget", "Remover de Continuar" }, { "reviews", "Críticas" }, { "favorite", "Favorito" }, { "favorites", "Favoritos" }, { "guide", "Guia de TV" }, { "search", "Buscar" }, { "cast", "Elenco" }, { "settings", "Ajustes" }, { "movies", "Filmes" }, { "series", "Séries" }, { "live", "TV ao vivo" }, { "cats", "Categorias" }, { "continue", "Continuar assistindo" }, { "watch", "Assistir" }, { "resume", "Continuar" }, { "restart", "Do começo" }, { "season", "Temporada" }, { "empty", "Não há nada aqui na sua lista" }, { "other", "Outros" }, { "setup", "Para configurar a sua lista, abra no celular ou PC" } } },
+    { "tr", { { "scan", "Listenizi ayarlayın: QR kodunu telefonunuzla tarayın" }, { "loading", "Yükleniyor…" }, { "noreviews", "Henüz yorum yok" }, { "back", "Tekrar izle" }, { "later", "Sonra" }, { "nowon", "Şimdi" }, { "noguide", "Program bilgisi yok" }, { "nothing", "Listenizde hiçbir şey bulunamadı" }, { "typehere", "Bir ad ya da kanal yazın" }, { "clear", "temizle" }, { "space", "boşluk" }, { "channels", "Kanallar" }, { "forget", "Devam et’ten kaldır" }, { "reviews", "Yorumlar" }, { "favorite", "Favori" }, { "favorites", "Favoriler" }, { "guide", "TV rehberi" }, { "search", "Ara" }, { "cast", "Oyuncular" }, { "settings", "Ayarlar" }, { "movies", "Filmler" }, { "series", "Diziler" }, { "live", "Canlı TV" }, { "cats", "Kategoriler" }, { "continue", "İzlemeye devam et" }, { "watch", "İzle" }, { "resume", "Devam et" }, { "restart", "Baştan" }, { "season", "Sezon" }, { "empty", "Listenizde burada bir şey yok" }, { "other", "Diğer" }, { "setup", "Listenizi ayarlamak için telefon ya da bilgisayarda açın" } } },
+    { "ar", { { "scan", "لإعداد قائمتك امسح رمز QR بهاتفك" }, { "loading", "جارٍ التحميل…" }, { "noreviews", "لا توجد مراجعات بعد" }, { "back", "إعادة" }, { "later", "لاحقًا" }, { "nowon", "الآن" }, { "noguide", "لا توجد معلومات عن البرنامج" }, { "nothing", "لم يُعثر على شيء في قائمتك" }, { "typehere", "اكتب عنوانًا أو اسم قناة" }, { "clear", "مسح" }, { "space", "مسافة" }, { "channels", "القنوات" }, { "forget", "إزالة من المتابعة" }, { "reviews", "المراجعات" }, { "favorite", "مفضل" }, { "favorites", "المفضلة" }, { "guide", "دليل البرامج" }, { "search", "بحث" }, { "cast", "الممثلون" }, { "settings", "الإعدادات" }, { "movies", "أفلام" }, { "series", "مسلسلات" }, { "live", "البث المباشر" }, { "cats", "الفئات" }, { "continue", "متابعة المشاهدة" }, { "watch", "مشاهدة" }, { "resume", "متابعة" }, { "restart", "من البداية" }, { "season", "الموسم" }, { "empty", "لا يوجد شيء هنا في قائمتك" }, { "other", "أخرى" }, { "setup", "لإعداد قائمتك افتح على هاتفك أو حاسوبك" } } } };
 void icon(Canvas& c, int which, float x, float y, float s, Color k) {      // 0 movies, 1 series, 2 live; drawn on a 96 grid
     auto L = [&](float a, float b, float d, float e, Color q) { c.line(x + a * s, y + b * s, x + d * s, y + e * s, 6 * s, q); };
     auto B = [&](float a, float b, float w, float h, Color q) { c.border({ x + (a - 3) * s, y + (b - 3) * s, (w + 6) * s, (h + 6) * s }, 10 * s, 6 * s, q); };
@@ -30,7 +33,7 @@ void icon(Canvas& c, int which, float x, float y, float s, Color k) {      // 0 
 }
 static void gear(Canvas& c, float x, float y, Color k) { for (int i = 0; i < 8; i++) { float a = (float)i * .7853982f; c.line(x + std::cos(a) * 11, y + std::sin(a) * 11, x + std::cos(a) * 15, y + std::sin(a) * 15, 5, k); } c.border({ x - 12, y - 12, 24, 24 }, 12, 5, k); }
 std::string App::t(const char* k) const { auto l = TEXTS.find(lang); return (l == TEXTS.end() ? TEXTS.at("en") : l->second).at(k); }
-void App::setLanguage(const std::string& c) { lang = c; }
+void App::setLanguage(const std::string& c) { if (rtl() != (c == "ar")) behindKey.clear(); lang = c; }
 void App::setLibrary(Library l) { lib = std::move(l); index(); pickGroup(0); }
 void App::index() {
     groups.clear(); std::vector<int> fav; for (int i = 0; i < (int)lib.live.size(); i++) if (liked.count(lib.live[i].url) && !liveFilter.locked(lib.live[i].group)) fav.push_back(i);
@@ -42,7 +45,7 @@ void App::index() {
 }
 void App::setFilter(GroupFilter live, GroupFilter films) { bool a = !(live == liveFilter), b = !(films == filmFilter); liveFilter = std::move(live); filmFilter = std::move(films); if (a) { index(); pickGroup(0); pick = 0; } if (b) refresh(); }
 bool App::openChannel(const std::string& url, Play& out) { for (int g = 0; g < (int)groups.size(); g++) for (int i = 0; i < (int)inGroup[g].size(); i++) if (lib.live[inGroup[g][i]].url == url) { open(Live); group = g; chan = i; chanRow = std::max(0, i / COLS - 1); out = livePlay(); return true; } return false; }
-const App::Hit* App::at(float x, float y) const { for (auto i = hits.rbegin(); i != hits.rend(); ++i) if (x >= i->r.x && x < i->r.x + i->r.w && y >= i->r.y && y < i->r.y + i->r.h) return &*i; return nullptr; }
+const App::Hit* App::at(float x, float y) const { if (rtl()) x = 1920 - x; for (auto i = hits.rbegin(); i != hits.rend(); ++i) if (x >= i->r.x && x < i->r.x + i->r.w && y >= i->r.y && y < i->r.y + i->r.h) return &*i; return nullptr; }
 bool App::point(float x, float y) {
     auto* h = at(x, y); if (!h) return false; bool rail = onRail; if (h->kind != HRail) onRail = false; if (rail && !onRail) return true; int a = h->a, b = h->b; auto set = [](int& v, int n) { bool c = v != n; v = n; return c; };
     switch (h->kind) {
@@ -162,6 +165,7 @@ void App::keyOptions(Key k) {
     else if (k == Key::Ok && onSetting) onSetting(rows[line].id, 0);
 }
 void App::key(Key k) {
+    if (rtl()) k = k == Key::Left ? Key::Right : k == Key::Right ? Key::Left : k;
     if (letter.on) { if (k == Key::Back || k == Key::Ok) { letter = {}; if (onLetterClosed) onLetterClosed(); } return; }
     if (wall.on) { if (k == Key::Back) quit = true; else if (k == Key::Ok && onWallCheck) onWallCheck(); return; }
     if (pinOpen) { keyPin(k); return; }
@@ -282,7 +286,7 @@ void App::drawRail(Canvas& c) {
 }
 void App::drawTop(Canvas& c) {
     c.box({ 120, 44, 84, 84 }, 24, rgb(0x7A4320), rgb(0x1A1210)); c.triangle(151, 69, 151, 103, 180, 86, WHITE);
-    float x = 230 + c.text(230, 104, "Ultimate ", 48, Fonts::ExtraBold, WHITE); c.text(x, 104, "IPTV", 48, Fonts::ExtraBold, ACCENT);
+    float x = 230 + c.measure("Ultimate ", 48, Fonts::ExtraBold); Rect name{ 230, 60, x - 230 + c.measure("IPTV", 48, Fonts::ExtraBold), 60 }; c.asIs(&name); c.text(230, 104, "Ultimate ", 48, Fonts::ExtraBold, WHITE); c.text(x, 104, "IPTV", 48, Fonts::ExtraBold, ACCENT); c.asIs(nullptr);
     clock(c, 1800);
     { std::string n = t("settings"); float w = c.measure(n, 28, Fonts::SemiBold) + 112; Rect b{ 1660 - w, 30, w, 64 }; bool f = menuAt == 3; hit(b, HMenu, 3); if (f) c.shadow(b, 32, 26, rgb(0xE8772E, .5f)); c.box(b, 32, f ? ACCENT : rgb(0xFFFFFF, .09f)); c.border(b, 32, 2, rgb(0xFFFFFF, f ? 0.f : .16f)); gear(c, b.x + 46, b.y + 32, f ? DARK : WHITE); c.text(b.x + 78, b.y + 42, n, 28, Fonts::SemiBold, f ? DARK : WHITE); }
 }
@@ -302,7 +306,16 @@ static const struct { const char *lang, *title, *sub, *step[3], *more[3], *know,
       "Bon à savoir", "Nous fournissons seulement l’app. Elle ne contient ni chaînes, ni films, ni séries. Tu les obtiens auprès d’un fournisseur IPTV de ton choix.", "Scanne avec ton téléphone", "Connexion à Internet…", "D’abord explorer" },
     { "es", "¡Hola! Configura tu propia lista", "En tres pasos ya estás viendo en tu PlayStation.", { "Ten a mano los datos de tu proveedor de IPTV", "Escanea el código QR con el móvil", "Rellena tus datos" },
       { "Un enlace M3U, o un servidor con usuario y contraseña", "No hace falta escribir en la PlayStation", "Tus canales, películas y series aparecen aquí solos" },
-      "Conviene saber", "Solo ofrecemos la app. No incluye canales, películas ni series. Los obtienes de un proveedor de IPTV que tú eliges.", "Escanea con el móvil", "Conectando a internet…", "Primero echar un vistazo" } };
+      "Conviene saber", "Solo ofrecemos la app. No incluye canales, películas ni series. Los obtienes de un proveedor de IPTV que tú eliges.", "Escanea con el móvil", "Conectando a internet…", "Primero echar un vistazo" },
+    { "pt", "Boas-vindas! Configure a sua própria lista", "Três passos e você já assiste no PlayStation.", { "Tenha em mãos os dados do seu provedor de IPTV", "Escaneie o QR code com o celular", "Preencha os seus dados" },
+      { "Um link M3U, ou um servidor com usuário e senha", "Não é preciso digitar no PlayStation", "Os seus canais, filmes e séries aparecem aqui sozinhos" },
+      "Bom saber", "Nós fornecemos só o app. Ele não inclui canais, filmes nem séries. Você os recebe de um provedor de IPTV que você mesmo escolhe.", "Escaneie com o celular", "Conectando à internet…", "Olhar primeiro" },
+    { "tr", "Hoş geldiniz! Kendi listenizi ayarlayın", "Üç adımda PlayStation’ınızda izlemeye başlayın.", { "IPTV sağlayıcınızın bilgilerini hazırlayın", "QR kodunu telefonunuzla tarayın", "Bilgilerinizi girin" },
+      { "Bir M3U bağlantısı ya da kullanıcı adı ve parolayla sunucu", "PlayStation’da yazmanız gerekmez", "Kanallarınız, filmleriniz ve dizileriniz burada kendiliğinden görünür" },
+      "Bilmeniz iyi olur", "Biz yalnızca uygulamayı sağlıyoruz. İçinde kanal, film ya da dizi yoktur. Bunları kendi seçtiğiniz bir IPTV sağlayıcısından alırsınız.", "Telefonunuzla tarayın", "İnternete bağlanılıyor…", "Önce göz at" },
+    { "ar", "مرحبًا! أعدّ قائمتك الخاصة", "ثلاث خطوات وتبدأ المشاهدة على PlayStation.", { "جهّز بيانات مزوّد IPTV الخاص بك", "امسح رمز QR بهاتفك", "أدخل بياناتك" },
+      { "رابط M3U، أو خادم مع اسم مستخدم وكلمة مرور", "لا حاجة للكتابة على PlayStation", "تظهر قنواتك وأفلامك ومسلسلاتك هنا تلقائيًا" },
+      "من الجيد أن تعرف", "نحن نوفّر التطبيق فقط. لا يحتوي على قنوات أو أفلام أو مسلسلات. تحصل عليها من مزوّد IPTV تختاره بنفسك.", "امسح بهاتفك", "جارٍ الاتصال بالإنترنت…", "ألقِ نظرة أولًا" } };
 void App::drawWelcome(Canvas& c) {
     drawTop(c); const auto* w = &WELCOME[0]; for (auto& x : WELCOME) if (lang == x.lang) w = &x;
     int size = 66; while (size > 40 && c.measure(w->title, size, Fonts::ExtraBold) > 1120) size -= 2;
@@ -467,6 +480,7 @@ void App::drawDetails(Canvas& c) {
 }
 void App::drawOver(Canvas& c, const Card& what) { Card keep = std::move(card); card = what; drawCard(c); card = std::move(keep); }
 void App::draw(Canvas& c) {
+    c.fromRight(rtl());
     hits.clear();
     if (letter.on) { background(c); drawOver(c, letter); return; }
     if (wall.on) { background(c); drawOver(c, wall); hits.clear(); return; }
@@ -482,15 +496,16 @@ static void optionIcon(Canvas& c, int which, float x, float y, Color k) {       
     else if (which == 3) { B(3, 3, 18, 18, 9); L(8, 12, 11, 15); L(11, 15, 16, 9); } else if (which == 5) { B(5, 11, 14, 10, 2); L(8, 11, 8, 7); L(16, 11, 16, 7); L(8, 7, 10, 4); L(10, 4, 14, 4); L(14, 4, 16, 7); } else { B(3, 3, 18, 18, 9); L(12, 11, 12, 17); L(12, 7.4f, 12, 7.6f); }
 }
 void App::drawQr(Canvas& c, const std::string& text, float x, float y, float size) {
-    auto q = qrcodegen::QrCode::encodeText(text.c_str(), qrcodegen::QrCode::Ecc::MEDIUM); int n = q.getSize(); float k = std::floor(size / (float)(n + 4)), side = k * (float)(n + 4); Rect b{ x + (size - side) / 2, y + (size - side) / 2, side, side }; c.box(b, 16, rgb(0xFFFFFF));
+    auto q = qrcodegen::QrCode::encodeText(text.c_str(), qrcodegen::QrCode::Ecc::MEDIUM); int n = q.getSize(); float k = std::floor(size / (float)(n + 4)), side = k * (float)(n + 4); Rect b{ x + (size - side) / 2, y + (size - side) / 2, side, side }; c.asIs(&b); c.box(b, 16, rgb(0xFFFFFF));
     for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) if (q.getModule(i, j)) c.box({ b.x + (float)(i + 2) * k, b.y + (float)(j + 2) * k, k, k }, 0, rgb(0));
+    c.asIs(nullptr);
 }
 void App::drawOptions(Canvas& c) {
     c.box({ 519, 0, 1, 1080 }, 0, rgb(0xFFFFFF, .07f)); c.text(74, 116, t("settings"), 52, Fonts::ExtraBold, WHITE, 430);
     for (int i = 0; i < (int)sections.size(); i++) {
         bool on = i == section, f = on && !onLines; Rect r{ 56, 166 + i * 94.f, 436, 84 }; hit(r, HSection, i); Color k = f ? DARK : on ? WHITE : SOFT;
         if (f) c.shadow(r, 22, 26, rgb(0xFF9A4D, .45f)); if (on) c.box(r, 22, f ? ACCENT : rgb(0xFFFFFF, .06f));
-        optionIcon(c, sections[i].icon, r.x + 24, r.y + 24, k); c.text(r.x + 82, r.y + 53, sections[i].title, 32, Fonts::SemiBold, k, 340);
+        { Rect o{ r.x + 24, r.y + 24, 36, 36 }; c.asIs(&o); optionIcon(c, sections[i].icon, o.x, o.y, k); c.asIs(nullptr); } c.text(r.x + 82, r.y + 53, sections[i].title, 32, Fonts::SemiBold, k, 340);
     }
     if (section >= (int)sections.size()) return;
     auto& s = sections[section]; const float X = 600, W = 1200; c.text(X, 116, s.title, 44, Fonts::ExtraBold, WHITE); clock(c, 1800); float y = 150;
@@ -528,8 +543,8 @@ void App::drawChoices(Canvas& c) {
 void App::drawCard(Canvas& c) {
     hits.clear(); hit({ 0, 0, 1920, 1080 }, HBack);
     c.box({ 0, 0, 1920, 1080 }, 0, rgb(0, .65f)); Rect p{ 330, 210, 1260, 660 }; c.shadow(p, 40, 50, rgb(0, .8f)); c.box(p, 40, rgb(0x1F1A16)); c.border(p, 40, 2, rgb(0xFFFFFF, .16f));
-    float w = card.qr.empty() ? 1120 : 700; c.text(p.x + 70, p.y + 110, card.title, 50, Fonts::ExtraBold, WHITE, w);
-    float y = p.y + 180 + c.paragraph(p.x + 70, p.y + 180, w, card.text, 28, Fonts::Regular, SOFT, 40, 7);
+    float w = card.qr.empty() ? 1120 : 700; int big = 50; while (big > 34 && c.measure(card.title, big, Fonts::ExtraBold) > w) big -= 2; c.text(p.x + 70, p.y + 110, card.title, big, Fonts::ExtraBold, WHITE, w);
+    float y = p.y + 180 + c.paragraph(p.x + 70, p.y + 180, w, card.text, 28, Fonts::Regular, SOFT, 40, card.code.empty() ? 10 : 7);
     if (!card.code.empty()) { int size = 84; while (size > 30 && c.measure(card.code, size, Fonts::ExtraBold) > w) size -= 4; c.text(p.x + 70, y + 70, card.code, size, Fonts::ExtraBold, ACCENT, w); }
     if (!card.status.empty()) c.text(p.x + 70, p.y + 600, card.status, 28, Fonts::SemiBold, WHITE, w);
     if (!card.qr.empty()) drawQr(c, card.qr, p.x + p.w - 390, p.y + 150, 330);

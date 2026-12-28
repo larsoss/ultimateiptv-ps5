@@ -9,7 +9,10 @@ static const struct { const char *lang, *same, *link; } KEPT[] = {
     { "nl", "https://ongewijzigd", "M3U-link — er is al een lijst ingesteld; vervang dit alleen voor een andere" },
     { "de", "https://unveraendert", "M3U-Link — es ist schon eine Playlist eingestellt; nur für eine andere ersetzen" },
     { "fr", "https://inchange", "Lien M3U — une liste est déjà configurée ; remplacez ceci seulement pour une autre" },
-    { "es", "https://sin-cambios", "Enlace M3U — ya hay una lista; cambia esto solo para usar otra" } };
+    { "es", "https://sin-cambios", "Enlace M3U — ya hay una lista; cambia esto solo para usar otra" },
+    { "pt", "https://sem-alteracao", "Link M3U — já há uma lista; troque isto só para usar outra" },
+    { "tr", "https://degismedi", "M3U bağlantısı — zaten bir liste var; yalnızca başka bir liste için değiştirin" },
+    { "ar", "https://unchanged", "رابط M3U — توجد قائمة بالفعل؛ غيّر هذا فقط لاستخدام قائمة أخرى" } };
 std::string phoneRequest(const std::string& lang, bool hasList, bool hasKey) {
     std::string labels = PHONE_LABELS[0].json, url; for (auto& l : PHONE_LABELS) if (lang == l.lang) labels = l.json;
     if (hasList) { auto k = KEPT[0]; for (auto& x : KEPT) if (lang == x.lang) k = x; url = k.same; const std::string at = "\"url\": \""; size_t b = labels.find(at) + at.size(); labels.replace(b, labels.find('"', b) - b, k.link); }

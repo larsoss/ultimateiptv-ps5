@@ -41,7 +41,7 @@ static void put(std::string& o, uint32_t c) {
     if (c < 0x80) o += (char)c; else if (c < 0x800) { o += (char)(0xC0 | c >> 6); o += (char)(0x80 | (c & 63)); }
     else if (c < 0x10000) { o += (char)(0xE0 | c >> 12); o += (char)(0x80 | (c >> 6 & 63)); o += (char)(0x80 | (c & 63)); } else { o += (char)(0xF0 | c >> 18); o += (char)(0x80 | (c >> 12 & 63)); o += (char)(0x80 | (c >> 6 & 63)); o += (char)(0x80 | (c & 63)); }
 }
-std::string drawOrder(std::string_view s) {
+std::string drawOrder(std::string_view s, bool fromRight) {
     bool any = false; for (unsigned char c : s) if (c >= 0xD8 && c <= 0xDB) { any = true; break; }
     if (!any) return std::string(s);
     // first drawn form and how many: alone, end, begin, middle
@@ -49,7 +49,17 @@ std::string drawOrder(std::string_view s) {
     auto find = [](uint32_t c) -> decltype(&F[0]) { for (auto& f : F) if (f.c == c) return &f; return nullptr; };
     std::vector<uint32_t> v; for (size_t i = 0; i < s.size();) { uint32_t c = nextCodepoint(s, i); if (c < 0x64B || c > 0x65F) v.push_back(c); }      // without vowel marks
     auto ar = [](uint32_t c) { return c >= 0x600 && c <= 0x6FF; }; std::string o;
+    auto latin = [&](uint32_t c) { return c < 0x80 ? std::isalnum((int)c) != 0 : c >= 0xC0 && c != 0xD7 && c != 0xF7 && !ar(c) && !(c >= 0x2000 && c <= 0x2BFF); };
+    if (!fromRight) for (uint32_t c : v) if (ar(c) || latin(c)) { fromRight = ar(c); break; }
+    std::vector<std::string> parts;                                                            // from the right: the parts are put down in reverse
+    auto done = [&] { if (fromRight) { parts.push_back(o); o.clear(); } };
     for (size_t i = 0; i < v.size();) {
+        if (!ar(v[i]) && fromRight) {
+            if (!latin(v[i])) { put(o, v[i] == '(' ? ')' : v[i] == ')' ? '(' : v[i]); i++; done(); continue; }
+            size_t e = i + 1; for (size_t k = e; k < v.size() && !ar(v[k]); k++) if (latin(v[k])) e = k + 1;
+            while (i < e) put(o, v[i++]);
+            done(); continue;
+        }
         if (!ar(v[i])) { put(o, v[i++]); continue; }
         size_t e = i + 1; for (size_t k = e; k < v.size(); k++) { if (ar(v[k])) e = k + 1; else if (v[k] != ' ' && v[k] != '-' && v[k] != '.' && v[k] != ',' && v[k] != ':') break; }
         std::vector<uint32_t> d;
@@ -60,8 +70,9 @@ std::string drawOrder(std::string_view s) {
             d.push_back(f->n == 5 ? f->form : f->form + (before && after ? 3 : after ? 2 : before ? 1 : 0));
         }
         for (size_t k = d.size(); k--;) put(o, d[k] == '(' ? ')' : d[k] == ')' ? '(' : d[k]);
-        i = e;
+        i = e; done();
     }
+    for (size_t k = parts.size(); k--;) o += parts[k];
     return o;
 }
 

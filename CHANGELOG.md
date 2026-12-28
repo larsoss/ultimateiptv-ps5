@@ -2,6 +2,8 @@
 
 ## 0.6.8 (not released yet)
 
+- Portuguese (Brazil), Turkish and Arabic. The app starts in the language of the console when it has that language. In Arabic the whole screen
+  is the other way round, from right to left, and so are left and right on the controller.
 - About: the app for Android and Windows is on our website, with a QR code to it. The page is now the same in every version of the app.
 - A console with a licence for life also tells whether there is a playlist, only yes or no.
 - Countries: groups like "EU | NL | SPORT" and "AM | USA | NEWS" are recognised by the country behind the part of the world.

@@ -37,10 +37,10 @@ class App:
         from PIL import Image; self.keys("s"); time.sleep(.5); Image.frombytes("RGB", (1920, 1080), open(self.d + "/screen.raw", "rb").read(), "raw", "BGRX").save(f"{shots}/{name}.png")
     def settings(self): return json.load(open(self.d + "/settings.json"))
     def end(self): self.p.send_signal(signal.SIGTERM); c = self.p.wait(10); e = open(self.d + "/err").read(); check(c == 0 and "ERROR" not in e and "runtime error" not in e, "closes cleanly, no memory errors " + e[:600])
-WORDS = {"nl": "Naar PlayStation sturen", "en": "Send to PlayStation", "de": "An PlayStation senden", "fr": "Envoyer à la PlayStation", "es": "Enviar a la PlayStation"}
-for number, lang in ((1, "en"), (6, "nl"), (4, "de"), (2, "fr"), (20, "es"), (17, "en")):
+WORDS = {"nl": "Naar PlayStation sturen", "en": "Send to PlayStation", "de": "An PlayStation senden", "fr": "Envoyer à la PlayStation", "es": "Enviar a la PlayStation", "pt": "Enviar para o PlayStation", "tr": "PlayStation’a gönder", "ar": "إرسال إلى PlayStation"}
+for number, lang in ((1, "en"), (6, "nl"), (4, "de"), (2, "fr"), (20, "es"), (5, "en"), (7, "pt"), (17, "pt"), (19, "tr"), (21, "ar")):
     made.clear(); a = App(number); check(when(lambda: made) and made[0]["labels"]["save"] == WORDS[lang], f"console language {number}: {lang}"); check(when(lambda: "licence: trial" in a.log()), "licence"); time.sleep(1)
-    if number != 17: a.shot("welcome-" + lang)
+    if number not in (5, 7): a.shot("welcome-" + lang)
     a.end()
 asked.clear(); made.clear(); a = App(1); check(when(lambda: asked) and asked[0]["list"] is False, "no playlist yet: the trial waits"); time.sleep(1); a.keys("u"); a.shot("welcome-settings"); a.keys("d"); a.keys("o"); a.shot("welcome-look"); a.keys("o"); a.shot("welcome-again")
 n = len(asked); send.append({"type": "m3u", "url": base + "/list.m3u", "user": "", "pass": "", "groups": "", "sub": {}}); check(when(lambda: "list: 1 channels" in a.log()), "playlist from the phone"); check(when(lambda: len(asked) > n) and asked[-1]["list"] is True, "now the trial starts"); time.sleep(1); a.shot("welcome-done"); n = len(asked); time.sleep(3); check(len(asked) == n, "asked once"); check(a.settings()["lang"] == "en" and a.settings()["langset"] == "", "language is not a choice"); a.end()

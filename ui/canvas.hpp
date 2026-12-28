@@ -37,6 +37,10 @@ public:
     const uint32_t* pixels() const { return px.data(); }
     void clear(Color c);
     void clip(Rect r); void unclip();
+    /** Arabic: everything is drawn the other way round, from the right. Letters, pictures and triangles (play) keep their own direction. */
+    void fromRight(bool on) { mirror = on; held = false; }
+    /** What is in this box goes to its place on the other side, but is not turned round itself (a QR code). */
+    void asIs(const Rect* r) { held = mirror && r; if (r) shift = (int)((float)w - 2 * r->x - r->w); }
     void glow(float cx, float cy, float radius, Color c);                                  // soft round light
     void glowIn(Rect r, float corner, float cx, float cy, float radius, Color c);          // the same, inside a rounded box
     void box(Rect r, float radius, Color top, Color bottom);                               // vertical gradient
@@ -56,6 +60,7 @@ public:
     float paragraph(float x, float baseline, float width, std::string_view s, int size, Fonts::Weight w, Color c, int lineHeight, int maxLines, bool center = false);
 private:
     template <class F> void shade(Rect bounds, F cover);     // cover(x, y) -> Color with alpha
-    int w, h; std::vector<uint32_t> px; Fonts& fonts; int cx0, cy0, cx1, cy1;
+    int w, h; std::vector<uint32_t> px; Fonts& fonts; int cx0, cy0, cx1, cy1; bool mirror = false, held = false; int shift = 0;
+    int column(int x) const { return held ? x + shift : mirror ? w - 1 - x : x; }
 };
 }
