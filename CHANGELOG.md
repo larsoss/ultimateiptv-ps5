@@ -2,6 +2,10 @@
 
 ## 0.6.7 (test build)
 
+- The app follows the language of the console: English, Dutch, German, French or Spanish, and English for every other language. Up to 0.6.6 it
+  always started in Dutch. A language chosen in the settings stays.
+- A welcome page at the first start: three steps, a big QR code, and a plain note that we only supply the app: no channels, movies or series.
+- The free trial starts when the first playlist has loaded, not at the first start. For this the app tells whether there is a playlist, only yes or no.
 - The app tells you when there is a new version: once per start in the menu, and in Settings under About. Updating stays in your own hands.
 
 ## 0.6.6 (test build)

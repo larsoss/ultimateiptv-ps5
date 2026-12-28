@@ -70,6 +70,8 @@ public:
     Screen screen() const { return scr; }
     std::string focusedTitle() const;
     void setSetup(std::string address, std::string status) { setupAt = std::move(address); setupStatus = std::move(status); }   // no playlist yet
+    /** No playlist has been filled in: the start is a page that explains how, until there is one or the person wants to look around first. */
+    void setWelcome(bool on) { noList = on; if (!on) lookAround = false; } bool welcoming() const { return scr == Menu && noList && !lookAround; }
     void notice(std::string text) { note = std::move(text); }                    // small message; empty = gone
     bool wantsQuit() const { return quit; }
     void refresh();                                                              // after watching: "continue watching" again
@@ -77,6 +79,7 @@ private:
     Card letter; void drawOver(Canvas&, const Card&);
     enum HitKind { HNothing, HMenu, HRail, HCats, HGroup, HChan, HPick, HTile, HButton, HEpisode, HCast, HKey, HProgram, HGuideRow, HPin, HSection, HLine, HLess, HMore, HChoice, HBack };
     struct Hit { Rect r; HitKind kind; int a, b; }; std::vector<Hit> hits; void hit(Rect r, HitKind k, int a = 0, int b = 0) { hits.push_back({ r, k, a, b }); } const Hit* at(float x, float y) const;
+    void drawWelcome(Canvas&); void drawTop(Canvas&); bool noList = false, lookAround = false;
     void drawQr(Canvas&, const std::string&, float x, float y, float size); void index();
     struct Tile { int movie = -1, series = -1; float progress = 0; int channel = -1; };
     struct Row { std::string title; std::vector<Tile> tiles; int focus = 0, first = 0; };

@@ -32,7 +32,7 @@
 #include <sys/stat.h>
 using namespace ui4;
 #ifdef __PROSPERO__
-extern "C" { int sceSystemServiceLoadExec(const char*, const char**); void sceSystemServicePowerTick(void); int sceKernelGetOpenPsIdForSystem(void*); }
+extern "C" { int sceSystemServiceLoadExec(const char*, const char**); void sceSystemServicePowerTick(void); int sceSystemServiceParamGetInt(int, int*); int sceKernelGetOpenPsIdForSystem(void*); }
 #endif
 
 static std::string folder() {                                                 // the same settings for the payload and the app; /download0: only this app can see it
@@ -168,9 +168,20 @@ private:
     std::unordered_map<std::string, std::shared_ptr<Image>> have; std::set<std::string> asked; std::deque<std::string> queue, wides; std::thread threads[2];
 };
 
-struct Account { std::string url, server, user, pass, lang, osKey; bool xtream() const { return !server.empty(); } bool empty() const { return url.empty() && server.empty(); } };
-static Account readAccount() { Json j; Account a; if (Json::parse(readFile(folder() + "/settings.json"), j)) a = { j.str("url"), j.str("server"), j.str("user"), j.str("pass"), j.str("lang"), j.str("oskey") }; return a; }
-static bool saveAccount(const Account& a) { auto q = [](const std::string& s) { return Json::quote(s); }; return writeFile(folder() + "/settings.json", "{\"url\":" + q(a.url) + ",\"server\":" + q(a.server) + ",\"user\":" + q(a.user) + ",\"pass\":" + q(a.pass) + ",\"lang\":" + q(a.lang) + ",\"oskey\":" + q(a.osKey) + "}"); }
+struct Account { std::string url, server, user, pass, lang, osKey; bool langChosen = false; bool xtream() const { return !server.empty(); } bool empty() const { return url.empty() && server.empty(); } };
+static Account readAccount() { Json j; Account a; if (Json::parse(readFile(folder() + "/settings.json"), j)) a = { j.str("url"), j.str("server"), j.str("user"), j.str("pass"), j.str("lang"), j.str("oskey"), j.str("langset") == "1" }; return a; }
+static bool saveAccount(const Account& a) { auto q = [](const std::string& s) { return Json::quote(s); }; return writeFile(folder() + "/settings.json", "{\"url\":" + q(a.url) + ",\"server\":" + q(a.server) + ",\"user\":" + q(a.user) + ",\"pass\":" + q(a.pass) + ",\"lang\":" + q(a.lang) + ",\"oskey\":" + q(a.osKey) + ",\"langset\":" + q(a.langChosen ? "1" : "") + "}"); }
+/** The language of the console, as far as the app speaks it; otherwise English. */
+static std::string systemLanguage() {
+    int n = -1, bad = 0;
+#ifdef __PROSPERO__
+    bad = sceSystemServiceParamGetInt(1, &n);                                 // 1: the language
+#else
+    const char* e = std::getenv("ULTIMATEIPTV_SYSTEM_LANGUAGE"); n = e ? std::atoi(e) : 6;
+#endif
+    std::string l = bad ? "en" : n == 6 ? "nl" : n == 4 ? "de" : n == 2 || n == 22 ? "fr" : n == 3 || n == 20 ? "es" : "en";
+    LOG("language of the console: %d%s: %s", n, bad ? " (no answer)" : "", l.c_str()); return l;
+}
 
 static std::string page(const std::string& message, bool nl) {
     auto T = [&](const char* n, const char* e) { return std::string(nl ? n : e); };
@@ -384,7 +395,9 @@ int main(int, char**) { STEP("main");
 
     std::mutex m;                                                             // everything below up to "threads"
     Account account = readAccount(), viaApi; std::string status; std::unique_ptr<Library> fresh, films; int job = 0; bool loadingFilms = false; std::atomic<bool> giveUp{ false };
-    if (account.lang.empty()) account.lang = "nl";
+    // Follows the console until somebody chooses a language in the settings. Up to 0.6.6 the app wrote down "nl" by itself, so that is not a choice.
+    if (!account.langChosen && !account.lang.empty() && account.lang != "nl") account.langChosen = true;
+    if (!account.langChosen) account.lang = systemLanguage();
     std::thread loader;
     Pictures pictures(WAKE);
     std::string message; Uint32 messageUntil = 0;
@@ -496,7 +509,7 @@ int main(int, char**) { STEP("main");
     auto licenseText = [&] {
         const std::string lang = account.lang; long long n = nowMs(); switch (license.state(n)) {
             case License::Active: return license.tester ? L5("Tester: voor altijd gratis op deze PS5", "Tester: free forever on this PS5", "Tester: auf dieser PS5 für immer kostenlos", "Testeur : gratuit pour toujours sur cette PS5", "Tester: gratis para siempre en esta PS5") : license.paidUntil ? L5("Actief tot ", "Active until ", "Aktiv bis ", "Active jusqu’au ", "Activa hasta el ") + day(license.paidUntil) : L5("Geactiveerd, levenslang", "Activated, for life", "Aktiviert, lebenslang", "Activée à vie", "Activada de por vida");
-            case License::Trial: return license.free ? L5("Gratis testversie", "Free test version", "Kostenlose Testversion", "Version de test gratuite", "Versión de prueba gratuita") : L5("Gratis proef, nog ", "Free trial, days left: ", "Kostenlos testen, Tage übrig: ", "Essai gratuit, jours restants : ", "Prueba gratuita, días restantes: ") + std::to_string(license.daysLeft(n)) + (lang == "nl" ? " dagen" : "");
+            case License::Trial: if (license.waits && !license.free) return L5("3 dagen gratis, vanaf je eerste lijst", "3 days free, from your first playlist", "3 Tage kostenlos, ab deiner ersten Playlist", "3 jours gratuits, dès ta première liste", "3 días gratis, desde tu primera lista"); return license.free ? L5("Gratis testversie", "Free test version", "Kostenlose Testversion", "Version de test gratuite", "Versión de prueba gratuita") : L5("Gratis proef, nog ", "Free trial, days left: ", "Kostenlos testen, Tage übrig: ", "Essai gratuit, jours restants : ", "Prueba gratuita, días restantes: ") + std::to_string(license.daysLeft(n)) + (lang == "nl" ? " dagen" : "");
             case License::Expired: return license.ended == "plan" ? L5("Abonnement afgelopen", "Plan ended", "Abo abgelaufen", "Abonnement terminé", "Plan terminado") : L5("Proefperiode voorbij", "Trial ended", "Testphase vorbei", "Essai terminé", "Prueba terminada");
             default: return L5("Nog niet gecontroleerd", "Not checked yet", "Noch nicht geprüft", "Pas encore vérifiée", "Aún sin comprobar"); } };
     // what can be ticked: countries, and the groups themselves
@@ -540,7 +553,8 @@ int main(int, char**) { STEP("main");
     std::function<void()> seeLicense = [&] {                                                                      // main thread: after every answer
         const std::string lang = account.lang; auto st = license.state(nowMs()); bool shut = st == License::Expired; if (shut) { watching->stop(); app.setWall(showLicense()); } else app.setWall({});
         app.setLicenseText(st == License::Trial ? licenseText() : "", st == License::Trial ? (license.free ? L5("Later wordt de app betaald", "Later the app becomes paid", "Später wird die App kostenpflichtig", "Plus tard l’app deviendra payante", "Más adelante la app será de pago") : L5("Activeren op ultimateiptvapp.com", "Activate on ultimateiptvapp.com", "Aktivieren auf ultimateiptvapp.com", "Activer sur ultimateiptvapp.com", "Actívala en ultimateiptvapp.com")) + " · code " + license.code : ""); };
-    auto checkLicense = [&] { licenseAt = nowMs(); web->post([&, l = license, id = deviceId]() mutable { auto a = web->web()(licenseRequest(l, id, APP_VERSION)); bool ok = a.ok() && l.take(a.body, (long long)std::time(nullptr) * 1000); LOG("licence: %s", ok ? (l.status + (l.free ? ", free test" : l.tester ? ", tester" : "")).c_str() : ("no answer " + a.error).c_str()); later.post([&, l, ok] { if (ok) { license = l; writeFile(folder() + "/license.json", license.save()); } else licenseAt = nowMs() - 6 * 3600000 + 60000; seeLicense(); }); }); };
+    bool listLoaded = false; long long trialAt = 0;
+    auto checkLicense = [&] { licenseAt = nowMs(); web->post([&, l = license, id = deviceId, list = listLoaded]() mutable { auto a = web->web()(licenseRequest(l, id, APP_VERSION, list)); bool ok = a.ok() && l.take(a.body, (long long)std::time(nullptr) * 1000); LOG("licence: %s", ok ? (l.status + (l.free ? ", free test" : l.tester ? ", tester" : "")).c_str() : ("no answer " + a.error).c_str()); later.post([&, l, ok] { if (ok) { license = l; writeFile(folder() + "/license.json", license.save()); } else licenseAt = nowMs() - 6 * 3600000 + 60000; seeLicense(); }); }); };
     // Paying happens on the phone: ask every few seconds while the code is on the screen, every minute in the menus, now and then during a film.
     auto checkPaid = [&](long long now) {
         auto st = license.state(now); if (askingPaid || license.code.empty() || license.free || (st != License::Trial && st != License::Expired)) return;
@@ -637,7 +651,7 @@ int main(int, char**) { STEP("main");
         else if (id == "oskey") phone(L5("Vul daar je sleutel van OpenSubtitles.com in. Je telefoon moet op hetzelfde netwerk zitten.", "Enter your OpenSubtitles.com key there. Your phone has to be on the same network.", "Dort deinen Schlüssel von OpenSubtitles.com eingeben.", "Saisis-y ta clé OpenSubtitles.com.", "Escribe ahí tu clave de OpenSubtitles.com."));
         else if (id == "livefrom" || id == "filmfrom") pickCountries(id == "livefrom"); else if (id == "livegroups" || id == "filmgroups") pickGroups(id == "livegroups");
         else if (id == "lang" && !dir) languages(id, L5("Taal van de app", "Language of the app", "Sprache der App", "Langue de l’app", "Idioma de la app"), APP, lang, "");
-        else if (id == "lang") { int n = (int)APP.size(), at = (int)(std::find(APP.begin(), APP.end(), lang) - APP.begin()); { std::lock_guard l(m); account.lang = APP[(at + step + n) % n]; saveAccount(account); } seeLicense(); }
+        else if (id == "lang") { int n = (int)APP.size(), at = (int)(std::find(APP.begin(), APP.end(), lang) - APP.begin()); { std::lock_guard l(m); account.lang = APP[(at + step + n) % n]; account.langChosen = true; saveAccount(account); } seeLicense(); }
         else if (id == "start") prefs.startLast = !prefs.startLast; else if (id == "clock") prefs.clock = !prefs.clock; else if (id == "hours") prefs.hours = prefs.hours + step > 14 ? -12 : prefs.hours + step < -12 ? 14 : prefs.hours + step;
         else if (id == "sublang") languages(id, L5("Taal van de ondertitels", "Language of the subtitles", "Sprache der Untertitel", "Langue des sous-titres", "Idioma de los subtítulos"), LANGS, prefs.subtitle, L5("Als de app", "Same as the app", "Wie die App", "Comme l’app", "Como la app"));
         else if (id == "audio") languages(id, L5("Taal van het geluid", "Language of the sound", "Sprache des Tons", "Langue du son", "Idioma del sonido"), LANGS, prefs.audio, L5("Zoals in de film", "As in the movie", "Wie im Film", "Comme dans le film", "Como en la película"));
@@ -659,11 +673,11 @@ int main(int, char**) { STEP("main");
             return; }
         if (id == "locklive" || id == "lockfilms") { bool lv = id == "locklive"; auto& f = lv ? prefs.live : prefs.films; if (i < 0) { prefs.save(); applyFilter(); } else if (i == 0) { f.lock.clear(); pickLocks(lv); } else if (i < (int)pickCodes.size()) { if (app.isTicked(i)) f.lock.insert(pickCodes[i]); else f.lock.erase(pickCodes[i]); app.tick(0, f.lock.empty()); } return; }
         if (i < 0 || i >= (int)codes.size()) return;
-        if (id == "lang") { { std::lock_guard l(m); account.lang = codes[i]; saveAccount(account); } seeLicense(); } else if (id == "sublang") prefs.subtitle = codes[i]; else if (id == "audio") prefs.audio = codes[i]; prefs.save(); };
+        if (id == "lang") { { std::lock_guard l(m); account.lang = codes[i]; account.langChosen = true; saveAccount(account); } seeLicense(); } else if (id == "sublang") prefs.subtitle = codes[i]; else if (id == "audio") prefs.audio = codes[i]; prefs.save(); };
 
     auto load = [&] {                                                         // on its own thread: the screens keep working
         giveUp = true; if (loader.joinable()) loader.join(); giveUp = false;
-        Account a; int mine; bool anew; { std::lock_guard l(m); anew = std::exchange(renew, false); a = account; mine = ++job; loadingFilms = false; films.reset(); status = a.empty() ? "" : a.lang == "nl" ? "Je lijst wordt geladen…" : "Loading your playlist…"; }
+        Account a; int mine; bool anew; { std::lock_guard l(m); anew = std::exchange(renew, false); a = account; mine = ++job; loadingFilms = false; films.reset(); status = a.empty() ? "" : say(a.lang, "Je lijst wordt geladen…", "Loading your playlist…", "Deine Playlist wird geladen…", "Chargement de ta liste…", "Cargando tu lista…"); }
         if (a.empty()) return;
         loader = std::thread([&, a, mine, anew] {
             auto lib = std::make_unique<Library>(); std::string error; Uint32 t = SDL_GetTicks();
@@ -707,6 +721,7 @@ int main(int, char**) { STEP("main");
         std::lock_guard l(m); bool nl = account.lang == "nl"; HttpAnswer r; r.status = 200;
         if (method == "POST" && path == "/") {
             Account a{ formValue(body, "url"), formValue(body, "server"), formValue(body, "user"), formValue(body, "pass"), formValue(body, "lang"), formValue(body, "oskey") };
+            a.langChosen = account.langChosen || (!a.lang.empty() && a.lang != account.lang); if (a.lang.empty()) a.lang = account.lang;
             if (a.osKey.empty()) a.osKey = account.osKey;
             if (a.empty()) { a.url = account.url; a.server = account.server; a.user = account.user; a.pass = account.pass; }                     // only the language
             if (!a.url.empty() && !formValue(body, "url").empty()) a.server.clear();
@@ -802,12 +817,13 @@ int main(int, char**) { STEP("main");
             if (freshNow) xmltv.reset();
             if (nextXmltv) { xmltv = nextXmltv; nextXmltv.reset(); dirty = true; }
             waiting = loadingFilms;
-            app.setLanguage(account.lang); app.setSetup(have && status.empty() ? "" : address, status);
+            app.setLanguage(account.lang); app.setWelcome(account.empty() && !have); app.setSetup(have && status.empty() ? "" : address, status);
         }
         if (freshNow && !started) { started = true; Play p; if (prefs.startLast && !app.walled() && !prefs.last.empty() && app.screen() == App::Menu && app.openChannel(prefs.last, p)) wanted = p; }
         if (!toldUpdate && have && !waiting && !watching->on() && !app.walled() && !app.hasLetter() && message.empty() && laterVersion(license.latest, APP_VERSION)) {      // once per start, in the menus
             const std::string lang = account.lang; toldUpdate = dirty = true; messageUntil = SDL_GetTicks() + 12000; LOG("a new version: %s", license.latest.c_str());
             message = L5("Er is een nieuwe versie: ", "There is a new version: ", "Es gibt eine neue Version: ", "Une nouvelle version est disponible : ", "Hay una nueva versión: ") + license.latest + L5(". Werk de app bij in je homebrew-store.", ". Update the app in your homebrew store.", ". Aktualisiere die App in deinem Homebrew-Store.", ". Mets l’app à jour dans ton store homebrew.", ". Actualiza la app en tu tienda homebrew."); }
+        listLoaded = have; if (licensed && have && license.waits && nowMs() - trialAt > 60000) { trialAt = nowMs(); checkLicense(); }                   // there is something to watch: now the trial starts
         if (licensed && nowMs() - licenseAt > 6 * 3600000LL) checkLicense();
         if (licensed) { checkPaid(nowMs()); if (askNotice(nowMs())) dirty = true; }
         if (changedFilms) { match(); dirty = true; }
@@ -821,7 +837,7 @@ int main(int, char**) { STEP("main");
         if (!have || app.screen() == App::Options) askPhone(now);
         askGuide(); if ((Sint32)(now - favAt) >= 0) syncFav();
         if (messageUntil && (Sint32)(now - messageUntil) >= 0) { message.clear(); messageUntil = 0; dirty = true; }
-        app.notice(message.empty() && waiting ? (account.lang == "nl" ? "Films en series worden geladen…" : "Loading movies and series…") : message);
+        app.notice(message.empty() && waiting ? say(account.lang, "Films en series worden geladen…", "Loading movies and series…", "Filme und Serien werden geladen…", "Chargement des films et séries…", "Cargando películas y series…") : message);
         int mi = (int)(std::time(nullptr) / 60); if (mi != minute) { minute = mi; dirty = true; }
         if (!dirty && !moved) continue;
         moved = false; if (dirty) { if (app.screen() == App::Options) settings(); guideAsk.clear(); app.draw(canvas); if (pointing && app.point(px, py)) app.draw(canvas); } dirty = false;

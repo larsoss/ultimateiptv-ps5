@@ -172,11 +172,13 @@ void App::key(Key k) {
     int dx = k == Key::Right ? 1 : k == Key::Left ? -1 : 0, dy = k == Key::Down ? 1 : k == Key::Up ? -1 : 0;
     switch (scr) {
         case Menu:
+            if (welcoming()) { if (k == Key::Back) quit = true; else if (dy) menuAt = dy < 0 ? 3 : 0; else if (k == Key::Ok) { if (menuAt == 3) openOptions(); else { lookAround = true; menuAt = 0; } } return; }
             if (menuAt == 3) { if (k == Key::Back) quit = true; else if (k == Key::Ok) openOptions(); else if (dy > 0 || dx) menuAt = dx < 0 ? 1 : 2; return; }
             if (dy < 0) menuAt = 3;
             else if (dx) menuAt = std::clamp(menuAt + dx, 0, 2);
             else if (k == Key::Back) quit = true;
             else if (k == Key::Ok && menuAt < 3 && (!lib.live.empty() || !lib.movies.empty() || !lib.series.empty())) open(menuAt == 0 ? Movies : menuAt == 1 ? Shows : Live);
+            else if (k == Key::Ok && noList) { lookAround = false; menuAt = 0; }          // nothing to open yet: how to set it up
             return;
         case Live: {
             if (k == Key::Back) { if (picking) picking = false; else scr = Menu; return; }
@@ -278,11 +280,44 @@ void App::drawRail(Canvas& c) {
         c.text(76 - std::min(104.f, c.measure(n, size, Fonts::SemiBold)) / 2, y + 78, n, size, Fonts::SemiBold, k, 108);
     }
 }
-void App::drawMenu(Canvas& c) {
+void App::drawTop(Canvas& c) {
     c.box({ 120, 44, 84, 84 }, 24, rgb(0x7A4320), rgb(0x1A1210)); c.triangle(151, 69, 151, 103, 180, 86, WHITE);
     float x = 230 + c.text(230, 104, "Ultimate ", 48, Fonts::ExtraBold, WHITE); c.text(x, 104, "IPTV", 48, Fonts::ExtraBold, ACCENT);
     clock(c, 1800);
     { std::string n = t("settings"); float w = c.measure(n, 28, Fonts::SemiBold) + 112; Rect b{ 1660 - w, 30, w, 64 }; bool f = menuAt == 3; hit(b, HMenu, 3); if (f) c.shadow(b, 32, 26, rgb(0xE8772E, .5f)); c.box(b, 32, f ? ACCENT : rgb(0xFFFFFF, .09f)); c.border(b, 32, 2, rgb(0xFFFFFF, f ? 0.f : .16f)); gear(c, b.x + 46, b.y + 32, f ? DARK : WHITE); c.text(b.x + 78, b.y + 42, n, 28, Fonts::SemiBold, f ? DARK : WHITE); }
+}
+// The first start. In the language of the console; for the languages see systemLanguage() in main.cpp.
+static const struct { const char *lang, *title, *sub, *step[3], *more[3], *know, *info, *scan, *wait, *look; } WELCOME[] = {
+    { "en", "Welcome! Set up your own playlist", "Three steps and you are watching on your PlayStation.", { "Get the details from your IPTV provider", "Scan the QR code with your phone", "Fill in your details" },
+      { "An M3U link, or a server with a user name and password", "No typing on your PlayStation", "Your channels, movies and series appear here by themselves" },
+      "Good to know", "We only supply the app. It does not include any channels, movies or series. You get those from an IPTV provider of your own choice.", "Scan with your phone", "Connecting to the internet…", "Look around first" },
+    { "nl", "Welkom! Stel je eigen lijst in", "In drie stappen kijk je op je PlayStation.", { "Pak de gegevens van je IPTV-aanbieder", "Scan de QR-code met je telefoon", "Vul je gegevens in" },
+      { "Een M3U-link, of een server met gebruikersnaam en wachtwoord", "Typen op je PlayStation hoeft niet", "Je zenders, films en series verschijnen hier vanzelf" },
+      "Goed om te weten", "Wij leveren alleen de app. Er zitten geen zenders, films of series bij. Die krijg je van een IPTV-aanbieder die je zelf kiest.", "Scan met je telefoon", "Verbinden met internet…", "Eerst rondkijken" },
+    { "de", "Willkommen! Richte deine eigene Playlist ein", "In drei Schritten schaust du auf deiner PlayStation.", { "Halte die Daten deines IPTV-Anbieters bereit", "Scanne den QR-Code mit dem Handy", "Trage deine Daten ein" },
+      { "Ein M3U-Link oder ein Server mit Benutzername und Passwort", "Tippen auf der PlayStation ist nicht nötig", "Deine Sender, Filme und Serien erscheinen hier von selbst" },
+      "Gut zu wissen", "Wir liefern nur die App. Sender, Filme und Serien sind nicht enthalten. Die bekommst du von einem IPTV-Anbieter, den du selbst auswählst.", "Mit dem Handy scannen", "Verbindung zum Internet…", "Erst umsehen" },
+    { "fr", "Bienvenue ! Configure ta propre liste", "Trois étapes et tu regardes sur ta PlayStation.", { "Prépare les données de ton fournisseur IPTV", "Scanne le QR code avec ton téléphone", "Saisis tes données" },
+      { "Un lien M3U, ou un serveur avec nom d’utilisateur et mot de passe", "Rien à taper sur ta PlayStation", "Tes chaînes, films et séries apparaissent ici tout seuls" },
+      "Bon à savoir", "Nous fournissons seulement l’app. Elle ne contient ni chaînes, ni films, ni séries. Tu les obtiens auprès d’un fournisseur IPTV de ton choix.", "Scanne avec ton téléphone", "Connexion à Internet…", "D’abord explorer" },
+    { "es", "¡Hola! Configura tu propia lista", "En tres pasos ya estás viendo en tu PlayStation.", { "Ten a mano los datos de tu proveedor de IPTV", "Escanea el código QR con el móvil", "Rellena tus datos" },
+      { "Un enlace M3U, o un servidor con usuario y contraseña", "No hace falta escribir en la PlayStation", "Tus canales, películas y series aparecen aquí solos" },
+      "Conviene saber", "Solo ofrecemos la app. No incluye canales, películas ni series. Los obtienes de un proveedor de IPTV que tú eliges.", "Escanea con el móvil", "Conectando a internet…", "Primero echar un vistazo" } };
+void App::drawWelcome(Canvas& c) {
+    drawTop(c); const auto* w = &WELCOME[0]; for (auto& x : WELCOME) if (lang == x.lang) w = &x;
+    int size = 66; while (size > 40 && c.measure(w->title, size, Fonts::ExtraBold) > 1120) size -= 2;
+    c.text(120, 252, w->title, size, Fonts::ExtraBold, WHITE, 1130); c.text(120, 306, w->sub, 32, Fonts::Regular, SOFT, 1130);
+    for (int i = 0; i < 3; i++) { float y = 356 + i * 112.f; std::string n = std::to_string(i + 1); c.box({ 120, y, 64, 64 }, 32, rgb(0xFF9A4D, .18f)); c.border({ 120, y, 64, 64 }, 32, 2, ACCENT); c.text(152 - c.measure(n, 30, Fonts::ExtraBold) / 2, y + 43, n, 30, Fonts::ExtraBold, ACCENT);
+        c.text(214, y + 28, w->step[i], 34, Fonts::ExtraBold, WHITE, 1010); c.text(214, y + 67, w->more[i], 27, Fonts::Regular, SOFT, 1010); }
+    Rect b{ 120, 712, 1100, 202 }; c.box(b, 28, rgb(0xFF9A4D, .10f)); c.border(b, 28, 2, rgb(0xFF9A4D, .55f)); c.text(b.x + 34, b.y + 54, w->know, 31, Fonts::ExtraBold, ACCENT); c.paragraph(b.x + 34, b.y + 98, b.w - 68, w->info, 28, Fonts::Regular, WHITE, 38, 3);
+    if (!setupAt.empty()) drawQr(c, setupAt, 1300, 200, 500); else { c.box({ 1300, 200, 500, 500 }, 28, rgb(0xFFFFFF, .07f)); c.border({ 1300, 200, 500, 500 }, 28, 2, rgb(0xFFFFFF, .14f)); }
+    std::string s = setupAt.empty() ? w->wait : setupAt.rfind("https", 0) == 0 ? w->scan : setupAt; c.text(1550 - std::min(500.f, c.measure(s, 32, Fonts::ExtraBold)) / 2, 758, s, 32, Fonts::ExtraBold, WHITE, 500);
+    bool f = menuAt != 3; Rect r{ 1300, 838, 500, 76 }; hit(r, HMenu, 0); if (f) c.shadow(r, 38, 30, rgb(0xE8772E, .55f)); c.box(r, 38, f ? ACCENT : rgb(0xFFFFFF, .09f)); c.border(r, 38, 2, rgb(0xFFFFFF, f ? 0.f : .16f)); std::string l = w->look; c.text(1550 - c.measure(l, 30, Fonts::ExtraBold) / 2, 887, l, 30, Fonts::ExtraBold, f ? DARK : WHITE, 460);
+    if (!licenseA.empty()) { float x = c.text(120, 1030, licenseA, 24, Fonts::SemiBold, SOFT); c.text(138 + x, 1030, licenseB, 24, Fonts::Regular, rgb(0x8F857C)); }
+}
+void App::drawMenu(Canvas& c) {
+    if (welcoming()) return drawWelcome(c);
+    drawTop(c);
     const char* names[3] = { "movies", "series", "live" };
     for (int i = 0; i < 3; i++) {
         bool f = i == menuAt; Rect r{ 120 + i * 580.f, 290, 520, 500 }; hit(r, HMenu, i);
