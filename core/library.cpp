@@ -154,12 +154,12 @@ void Xtream::loadFilms(Library& lib) {
         for (auto& x : j.items) {
             std::string id = x.str("stream_id"), n = x.str("name");
             int y = yearOf(n);
-            lib.movies.push_back({ "x:m" + id, withoutYear(n), cats[x.str("category_id")], x.str("stream_icon"), base + "/movie" + auth + id + "." + x.str("container_extension", "mp4"), y ? y : (int)x.num("year") });
+            lib.movies.push_back({ "x:m" + id, withoutYear(n), cats[x.str("category_id")], x.str("stream_icon"), base + "/movie" + auth + id + "." + x.str("container_extension", "mp4"), y ? y : (int)x.num("year"), x.num("added") });
         }
     }
     if (fetch("get_series", j, e)) {
         auto cats = names("get_series_categories");
-        for (auto& x : j.items) { std::string n = x.str("name"); lib.series.push_back({ x.str("series_id"), withoutYear(n), cats[x.str("category_id")], x.str("cover"), yearOf(n), {}, false }); }
+        for (auto& x : j.items) { std::string n = x.str("name"); lib.series.push_back({ x.str("series_id"), withoutYear(n), cats[x.str("category_id")], x.str("cover"), yearOf(n), {}, false, x.num("last_modified") }); }
     }
 }
 std::string wideTmdb(std::string u) { size_t p = u.find("image.tmdb.org/t/p/"); if (p != std::string::npos) { p += 19; size_t e = u.find('/', p); if (e != std::string::npos) u.replace(p, e - p, "w1280"); } return u; }

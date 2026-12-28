@@ -7,6 +7,7 @@
 #include "core/srt.hpp"
 #include "core/trakt.hpp"
 #include "core/phone.hpp"
+#include "core/provider.hpp"
 #include "media/player.hpp"
 #include "platform/sdl/config.hpp"
 #include "platform/sdl/assets.hpp"
@@ -58,13 +59,13 @@ static bool writeFile(const std::string& p, const std::string& d) {          // 
  * times. A slot holds one answer; the first line says of which address (as a number, never the address itself) and when. When the provider
  * does not give a new one, the old one is still good.
  */
-static HttpAnswer kept(const std::string& url, const std::string& slot, char begin, bool anew, const std::function<HttpAnswer()>& fetch) {
+static HttpAnswer kept(const std::string& url, const std::string& slot, char begin, bool anew, const std::function<HttpAnswer(bool mine)>& fetch) {
     const std::string at = folder() + "/kept-" + slot; const unsigned long long id = std::hash<std::string>{}(url); const long long now = std::time(nullptr);
     unsigned long long whose = 0; long long when = 0; if (FILE* f = std::fopen(at.c_str(), "rb")) { if (std::fscanf(f, "%llu %lld", &whose, &when) != 2) whose = when = 0; std::fclose(f); }
     auto old = [&](const char* why) { HttpAnswer r; r.body = readFile(at); size_t n = r.body.find('\n'); r.body.erase(0, n == std::string::npos ? r.body.size() : n + 1); if (!r.body.empty() && r.body[0] == begin) r.status = 200; LOG("%s: kept, %zu bytes%s", slot.c_str(), r.body.size(), why); return r; };
     const bool mine = whose == id && when > 0;
     if (mine && !anew && now >= when && now - when < 86400) if (auto r = old(""); r.ok()) return r;
-    HttpAnswer r = fetch();
+    HttpAnswer r = fetch(mine);
     if (r.ok() && r.body.size() > 2 && r.body[0] == begin) {
         bool ok = false; { std::ofstream f(at + ".new", std::ios::binary); f << id << ' ' << now << '\n'; f.write(r.body.data(), (std::streamsize)r.body.size()); ok = (bool)f.flush(); }
         if (!ok || std::rename((at + ".new").c_str(), at.c_str())) { std::remove((at + ".new").c_str()); LOG("%s: could not be kept", slot.c_str()); }
@@ -112,16 +113,17 @@ static std::string say(const std::string& lang, const char* nl, const char* en, 
 
 /** What was chosen in Settings. */
 struct Prefs {
-    std::string audio, subtitle, last; bool automatic = true, box = false, clock = true, startLast = false; int size = 1, hours = 0; GroupFilter live, films; std::string pin;       // pin: its hash. languages; empty: the original sound, the language of the app
+    std::string audio, subtitle, last; bool automatic = true, box = false, clock = true, startLast = false; int size = 1, hours = 0, name = -1, worked = 0; GroupFilter live, films; std::string pin;       // pin: its hash. languages; empty: the original sound, the language of the app
     static constexpr int SIZES[3] = { 38, 46, 58 };
     void load() {
         Json j; if (!Json::parse(readFile(folder() + "/prefs.json"), j)) return;
         audio = j.str("audio"); subtitle = j.str("subtitle"); last = j.str("last"); automatic = j.num("automatic", 1); box = j.num("box"); clock = j.num("clock", 1); startLast = j.num("startLast"); size = std::clamp((int)j.num("size", 1), 0, 2); hours = std::clamp((int)j.num("hours"), -12, 14);
+        name = std::clamp((int)j.num("name", -1), -1, Provider::NAMES - 1); worked = (int)j.num("worked"); provider.choose(name, worked);
         live = GroupFilter::parse(j.str("live")); films = GroupFilter::parse(j.str("films")); for (auto& x : j["liveOff"].items) live.hide.insert(x.text); for (auto& x : j["filmsOff"].items) films.hide.insert(x.text); pin = j.str("pin"); for (auto& x : j["liveLock"].items) live.lock.insert(x.text); for (auto& x : j["filmsLock"].items) films.lock.insert(x.text); live.open = films.open = pin.empty();
     }
     void save() const {
         auto q = [](const std::string& x) { return Json::quote(x); }; auto list = [&](const std::set<std::string>& l) { std::string o = "["; for (auto& x : l) o += (o.size() > 1 ? "," : "") + q(x); return o + "]"; }; auto n = [](int x) { return std::to_string(x); };
-        writeFile(folder() + "/prefs.json", "{\"audio\":" + q(audio) + ",\"subtitle\":" + q(subtitle) + ",\"last\":" + q(last) + ",\"automatic\":" + n(automatic) + ",\"box\":" + n(box) + ",\"clock\":" + n(clock) + ",\"startLast\":" + n(startLast) + ",\"size\":" + n(size) + ",\"hours\":" + n(hours) + ",\"live\":" + q(live.text()) + ",\"films\":" + q(films.text()) + ",\"liveOff\":" + list(live.hide) + ",\"filmsOff\":" + list(films.hide) + ",\"pin\":" + q(pin) + ",\"liveLock\":" + list(live.lock) + ",\"filmsLock\":" + list(films.lock) + "}");
+        writeFile(folder() + "/prefs.json", "{\"audio\":" + q(audio) + ",\"subtitle\":" + q(subtitle) + ",\"last\":" + q(last) + ",\"automatic\":" + n(automatic) + ",\"box\":" + n(box) + ",\"clock\":" + n(clock) + ",\"startLast\":" + n(startLast) + ",\"size\":" + n(size) + ",\"hours\":" + n(hours) + ",\"name\":" + n(name) + ",\"worked\":" + n(worked) + ",\"live\":" + q(live.text()) + ",\"films\":" + q(films.text()) + ",\"liveOff\":" + list(live.hide) + ",\"filmsOff\":" + list(films.hide) + ",\"pin\":" + q(pin) + ",\"liveLock\":" + list(live.lock) + ",\"filmsLock\":" + list(films.lock) + "}");
     }
     std::string subtitleLang(const std::string& app) const { return subtitle.empty() ? app : subtitle; }
 };
@@ -173,9 +175,9 @@ private:
     std::unordered_map<std::string, std::shared_ptr<Image>> have; std::set<std::string> asked; std::deque<std::string> queue, wides; std::thread threads[2];
 };
 
-struct Account { std::string url, server, user, pass, lang, osKey; bool langChosen = false; bool xtream() const { return !server.empty(); } bool empty() const { return url.empty() && server.empty(); } };
-static Account readAccount() { Json j; Account a; if (Json::parse(readFile(folder() + "/settings.json"), j)) a = { j.str("url"), j.str("server"), j.str("user"), j.str("pass"), j.str("lang"), j.str("oskey"), j.str("langset") == "1" }; return a; }
-static bool saveAccount(const Account& a) { auto q = [](const std::string& s) { return Json::quote(s); }; return writeFile(folder() + "/settings.json", "{\"url\":" + q(a.url) + ",\"server\":" + q(a.server) + ",\"user\":" + q(a.user) + ",\"pass\":" + q(a.pass) + ",\"lang\":" + q(a.lang) + ",\"oskey\":" + q(a.osKey) + ",\"langset\":" + q(a.langChosen ? "1" : "") + "}"); }
+struct Account { std::string url, server, user, pass, lang, osKey; bool langChosen = false; std::string backup; bool xtream() const { return !server.empty(); } bool empty() const { return url.empty() && server.empty(); } };
+static Account readAccount() { Json j; Account a; if (Json::parse(readFile(folder() + "/settings.json"), j)) a = { j.str("url"), j.str("server"), j.str("user"), j.str("pass"), j.str("lang"), j.str("oskey"), j.str("langset") == "1", j.str("backup") }; return a; }
+static bool saveAccount(const Account& a) { auto q = [](const std::string& s) { return Json::quote(s); }; return writeFile(folder() + "/settings.json", "{\"url\":" + q(a.url) + ",\"server\":" + q(a.server) + ",\"user\":" + q(a.user) + ",\"pass\":" + q(a.pass) + ",\"lang\":" + q(a.lang) + ",\"oskey\":" + q(a.osKey) + ",\"langset\":" + q(a.langChosen ? "1" : "") + ",\"backup\":" + q(a.backup) + "}"); }
 /** The language of the console, as far as the app speaks it; otherwise English. */
 static std::string systemLanguage() {
     int n = -1, bad = 0;
@@ -197,14 +199,30 @@ static std::string page(const std::string& message, bool nl) {
         "<form method=post action=/search><label>" + T("Zoek een film, serie of zender", "Find a movie, series or channel") + "</label><input name=q autocomplete=off><button>" + T("Toon op de tv", "Show on the TV") + "</button></form><hr>"
         "<form method=post action=/><label>" + T("Link van je M3U-lijst", "Link of your M3U playlist") + "</label><input name=url placeholder=http://… autocapitalize=off autocomplete=off>"
         "<hr><label>" + T("Of Xtream Codes: server", "Or Xtream Codes: server") + "</label><input name=server placeholder=http://… autocapitalize=off autocomplete=off><label>" + T("Gebruikersnaam", "User name") + "</label><input name=user autocapitalize=off autocomplete=off><label>" + T("Wachtwoord", "Password") + "</label><input name=pass type=password autocomplete=off>"
+        "<hr><label>" + T("Reserveadressen van je aanbieder (hoeft niet)", "Spare server addresses of your provider (not needed)") + "</label><input name=backup placeholder=http://… autocapitalize=off autocomplete=off>"
         + (*OPENSUBTITLES ? "" : "<hr><label>" + T("Eigen sleutel van OpenSubtitles.com, om online ondertiteling te zoeken (hoeft niet)", "Your own OpenSubtitles.com key, to find subtitles online (not needed)") + "</label><input name=oskey autocapitalize=off autocomplete=off>") +
         "<hr><label>" + T("Taal op de tv", "Language on the TV") + "</label><select name=lang><option value=nl" + (nl ? " selected" : "") + ">Nederlands<option value=en" + (nl ? "" : " selected") + ">English<option value=de>Deutsch<option value=fr>Français<option value=es>Español</select><button>" + T("Bewaren", "Save") + "</button></form>";
 }
 
+/** The sound and subtitles chosen for a series, movie or channel, for the next time. The file has a number of each, never a name or an address. */
+class Choices {
+public:
+    struct One { std::string audio, subtitle; };
+    void load() { Json j; if (Json::parse(readFile(folder() + "/tracks.json"), j)) for (auto& x : j.items) l.push_back({ x.str("k"), { x.str("a"), x.str("s") } }); }
+    const One* find(const std::string& key) const { std::string k = id(key); for (auto& x : l) if (x.first == k) return &x.second; return nullptr; }
+    void set(const std::string& key, const One& o) {
+        std::string k = id(key); l.erase(std::remove_if(l.begin(), l.end(), [&](auto& x) { return x.first == k; }), l.end()); l.push_front({ k, o }); if (l.size() > 400) l.pop_back();
+        std::string t = "["; for (auto& x : l) t += (t.size() > 1 ? "," : "") + ("{\"k\":" + Json::quote(x.first)) + ",\"a\":" + Json::quote(x.second.audio) + ",\"s\":" + Json::quote(x.second.subtitle) + "}"; writeFile(folder() + "/tracks.json", t + "]");
+    }
+private:
+    static std::string id(const std::string& key) { return base64url(sha256("tracks|" + key)).substr(0, 16); }
+    std::deque<std::pair<std::string, One>> l;
+};
+
 /** Watching: what the buttons do, and what lies over the picture. */
 class Watching {
 public:
-    Watching(App& a, Pictures& p, Fonts& f, bool blueFirst, Prefs& prefs, Later& later, Worker& web) : prefs(prefs), later(later), web(web), app(a), pictures(p), blueFirst(blueFirst), player(blueFirst, [](const std::string& s) { LOG("player: %s", s.c_str()); }), bar(0, 780, 1920, 300, f), busy(510, 400, 900, 260, f), menu(1260, 90, 640, 900, f), sub(0, 720, 1920, 340, f) {}
+    Watching(App& a, Pictures& p, Fonts& f, bool blueFirst, Prefs& prefs, Later& later, Worker& web) : prefs(prefs), later(later), web(web), app(a), pictures(p), blueFirst(blueFirst), player(blueFirst, [](const std::string& s) { LOG("player: %s", s.c_str()); }), bar(0, 780, 1920, 300, f), busy(510, 400, 900, 260, f), menu(1260, 90, 640, 900, f), sub(0, 720, 1920, 340, f) { choices.load(); }
     std::function<void(Trakt::Action, const Title&, double)> scrobble; std::string osKey;
     bool on() const { return playing; }
     const Layer* pointer = nullptr; void touch() { changed = true; }
@@ -214,6 +232,7 @@ public:
     void start(const Play& p, const std::string& language, bool same = false) {
         shift = 0;
         tell(Trakt::Stop); if (!same) wish = { prefs.audio, prefs.automatic ? "" : "off" };
+        if (auto* c = choices.find(trackKey(p))) { if (!c->audio.empty()) wish.audio = c->audio; if (!c->subtitle.empty()) wish.subtitle = c->subtitle; }
         online = {}; onlineAt = SDL_GetTicks() + 2500; askedOnline = false; turn++; told = -1; lastPos = p.from; lastDur = 0;
         lang = language; play = p; playing = true; picture = nullptr; changed = true; tracks = false; failed = false; jump = -1; saved = SDL_GetTicks(); barUntil = SDL_GetTicks() + 5000; begun = SDL_GetTicks();
         LOG("play %s%s", p.live ? "channel" : "title", p.from > 0 ? ", continued" : ""); if (p.live && p.archive.empty() && prefs.last != p.url) { prefs.last = p.url; prefs.save(); } std::string url = p.archive.empty() ? p.url : archiveUrl(p.archive, p.program, 0); player.open(url, p.archive.empty() ? p.from : 0, p.live, wish, prefs.subtitleLang(language));
@@ -358,8 +377,11 @@ private:
         if (kind == 3) { search(true); openTracks(); return; }
         if (kind == 4) { wish.subtitle.clear(); take(id); return; }
         if (kind == 1) { wish.audio = langOf(player.audioTracks(), id); player.chooseAudio(id); } else if (kind == 2) { online.file = 0; online.cues.clear(); wish.subtitle = id < 0 ? "off" : langOf(player.subtitleTracks(), id); player.chooseSubtitle(id); } else return;
+        { auto* c = choices.find(trackKey(play)); Choices::One o = c ? *c : Choices::One(); (kind == 1 ? o.audio : o.subtitle) = kind == 1 ? wish.audio : wish.subtitle; choices.set(trackKey(play), o); }
         for (int i = 0; i < (int)ids.size(); i++) if (ids[i].first == kind || (kind == 2 && ids[i].first == 4)) list.lines[i].on = i == list.at;
     }
+    static std::string trackKey(const Play& p) { return p.live ? "c" + p.url : !p.series.empty() ? "s" + p.series : "m" + p.id; }
+    Choices choices;
     struct Online { std::vector<FoundSubtitle> list; std::vector<Cue> cues; std::string lang, error; long long file = 0; int offset = 0; bool busy = false, searched = false; } online;
     Prefs& prefs; Later& later; Worker& web; int turn = 0, told = -1; double lastPos = 0, lastDur = 0; Uint32 onlineAt = 0, sleepAt = 0; bool askedOnline = true; double shift = 0;
     App& app; Pictures& pictures; bool blueFirst; Player player; Layer bar, busy, menu, sub; Player::Wish wish; Play play; std::string lang;
@@ -443,7 +465,7 @@ int main(int, char**) { STEP("main");
         std::vector<std::pair<int, Series>> todo; auto& all = app.library().series; for (int i : which) if (i >= 0 && !all[i].loaded) todo.push_back({ i, all[i] });
         if (todo.empty() || !viaApi.xtream()) return;
         web->post([&, todo, a = viaApi, mine = job]() mutable {
-            Xtream x(a.server, a.user, a.pass, [&](const std::string& u, bool& ok) { auto r = kept(u, "series" + std::to_string(std::hash<std::string>{}(u) % 48), '{', false, [&] { return httpGet(u, 32u << 20, 15, &web->stop); }); ok = r.ok(); return r.body; }); int n = 0;
+            Xtream x(a.server, a.user, a.pass, [&](const std::string& u, bool& ok) { auto r = kept(u, "series" + std::to_string(std::hash<std::string>{}(u) % 48), '{', false, [&](bool) { return httpGet(u, 32u << 20, 15, &web->stop); }); ok = r.ok(); return r.body; }); int n = 0;
             for (auto& [i, s] : todo) { std::string e; if (web->stop) return; if (x.loadEpisodes(s, e)) n++; }
             LOG("series to continue: %d of %zu", n, todo.size());
             later.post([&, todo, mine] { std::lock_guard l(m); auto& all = app.library().series; if (mine != job) return; for (auto& [i, s] : todo) if (i < (int)all.size() && all[i].id == s.id && s.loaded) { all[i].episodes = s.episodes; all[i].loaded = true; markShow(all[i]); } app.refresh(); });
@@ -527,6 +549,8 @@ int main(int, char**) { STEP("main");
         p.rows = { { "list", L5("Instellen met je telefoon", "Set up with your phone", "Mit dem Handy einrichten", "Configurer avec ton téléphone", "Configurar con tu móvil"), net(L5("Scan de QR-code en vul alles in op je telefoon. Je telefoon moet op hetzelfde netwerk zitten.", "Scan the QR code and fill in everything on your phone. Your phone has to be on the same network.", "QR-Code scannen und alles am Handy eingeben. Das Handy muss im selben Netzwerk sein.", "Scanne le QR code et remplis tout sur ton téléphone, connecté au même réseau.", "Escanea el código QR y rellena todo en tu móvil, en la misma red.")), S::Button },
             { "livefrom", L5("Live tv: landen", "Live TV: countries", "Live-TV: Länder", "TV en direct : pays", "TV en directo: países"), chosen(prefs.live) }, { "livegroups", L5("Live tv: groepen", "Live TV: groups", "Live-TV: Gruppen", "TV en direct : groupes", "TV en directo: grupos"), off(prefs.live) },
             { "filmfrom", L5("Films en series: landen", "Movies and series: countries", "Filme und Serien: Länder", "Films et séries : pays", "Películas y series: países"), chosen(prefs.films) }, { "filmgroups", L5("Films en series: groepen", "Movies and series: groups", "Filme und Serien: Gruppen", "Films et séries : groupes", "Películas y series: grupos"), off(prefs.films) },
+            { "name", L5("Naam voor je aanbieder", "Name for your provider", "Name für deinen Anbieter", "Nom pour ton fournisseur", "Nombre para tu proveedor"), prefs.name < 0 ? L5("Automatisch", "Automatic", "Automatisch", "Automatique", "Automático") + " (" + Provider::shown(provider.worked()) + ")" : std::string(Provider::shown(prefs.name)), S::Cycle },
+            { "backup", L5("Reserveadressen", "Spare addresses", "Ersatzadressen", "Adresses de secours", "Direcciones de reserva"), account.backup.empty() ? L5("Niet ingesteld", "Not set", "Nicht gesetzt", "Non renseignée", "Sin configurar") : L5("Ingesteld", "Set", "Gesetzt", "Renseignée", "Configurada") },
             { "reload", L5("Afspeellijst opnieuw laden", "Load the playlist again", "Playlist neu laden", "Recharger la liste", "Volver a cargar la lista"), "" } };
         if (!l.live.empty() || !l.movies.empty() || !l.series.empty()) p.status = count(l.live.size()) + L5(" zenders, ", " channels, ", " Sender, ", " chaînes, ", " canales, ") + count(l.movies.size()) + L5(" films en ", " movies and ", " Filme und ", " films et ", " películas y ") + count(l.series.size()) + L5(" series geladen", " series loaded", " Serien geladen", " séries chargés", " series cargadas");
         Section& w = v[1]; w.icon = 1; w.title = L5("Weergave", "Display", "Anzeige", "Affichage", "Pantalla"); char h[16]; std::snprintf(h, sizeof h, "%+d", prefs.hours);
@@ -654,6 +678,8 @@ int main(int, char**) { STEP("main");
         const std::string lang = account.lang; int step = dir < 0 ? -1 : 1;
         if (id == "reload") { std::lock_guard l(m); reload = renew = true; message = L5("Je lijst wordt opnieuw geladen", "Loading your playlist again", "Playlist wird neu geladen", "Rechargement de la liste", "Cargando la lista de nuevo"); messageUntil = SDL_GetTicks() + 3000; }
         else if (id == "list") phone(L5("Vul daar de link van je M3U-lijst in, of je Xtream-gegevens. Je telefoon moet op hetzelfde netwerk zitten.", "Enter the link of your M3U playlist there, or your Xtream account. Your phone has to be on the same network.", "Dort den Link deiner M3U-Playlist oder deine Xtream-Daten eingeben. Das Handy muss im selben Netzwerk sein.", "Saisis-y le lien de ta liste M3U ou ton compte Xtream. Le téléphone doit être sur le même réseau.", "Escribe ahí el enlace de tu lista M3U o tu cuenta Xtream. El móvil debe estar en la misma red."));
+        else if (id == "backup") phone(L5("Heeft je aanbieder meer serveradressen? Vul ze in op je telefoon. Werkt het eerste adres niet, dan pakt de app vanzelf het volgende.", "Does your provider have more server addresses? Enter them on your phone. When the first one does not answer, the app takes the next by itself.", "Hat dein Anbieter mehrere Serveradressen? Gib sie am Handy ein. Antwortet die erste nicht, nimmt die App von selbst die nächste.", "Ton fournisseur a plusieurs adresses ? Saisis-les sur ton téléphone. Si la première ne répond pas, l’app prend la suivante.", "¿Tu proveedor tiene más direcciones? Escríbelas en tu móvil. Si la primera no responde, la app usa la siguiente."));
+        else if (id == "name") { prefs.name = prefs.name + step >= Provider::NAMES ? -1 : prefs.name + step < -1 ? Provider::NAMES - 1 : prefs.name + step; provider.choose(prefs.name, prefs.worked); if (!listLoaded) { std::lock_guard l(m); reload = true; } }
         else if (id == "oskey") phone(L5("Vul daar je sleutel van OpenSubtitles.com in. Je telefoon moet op hetzelfde netwerk zitten.", "Enter your OpenSubtitles.com key there. Your phone has to be on the same network.", "Dort deinen Schlüssel von OpenSubtitles.com eingeben.", "Saisis-y ta clé OpenSubtitles.com.", "Escribe ahí tu clave de OpenSubtitles.com."));
         else if (id == "livefrom" || id == "filmfrom") pickCountries(id == "livefrom"); else if (id == "livegroups" || id == "filmgroups") pickGroups(id == "livegroups");
         else if (id == "lang" && !dir) languages(id, L5("Taal van de app", "Language of the app", "Sprache der App", "Langue de l’app", "Idioma de la app"), APP, lang, "");
@@ -689,20 +715,32 @@ int main(int, char**) { STEP("main");
         loader = std::thread([&, a, mine, anew] {
             auto lib = std::make_unique<Library>(); std::string error; Uint32 t = SDL_GetTicks();
             Account x = a; bool link = !a.xtream() && xtreamLink(a.url, x.server, x.user, x.pass), api = false; int refused = 0;
-            auto ask = [&](const std::string& u, const std::string& what) {
+            provider.servers(x.xtream() ? x.server : a.url, a.backup); if (provider.count() > 1) LOG("%d spare addresses", provider.count() - 1);
+            // Three ways in when the provider does not answer or does not want us: a spare address, another name, and simply again. A provider
+            // that gave a list before is not asked with other names: then it is a pause, and the kept list is good enough.
+            auto ask = [&](const std::string& u, const std::string& what, char begin, bool mine) {
+                const int hosts = provider.count(), server = provider.server(), name = provider.name(); int host = 0, names = 0;
                 for (int again = 0;; again++) {                                                              // some servers fail now and then; a refusal is an answer
-                    Uint32 from = SDL_GetTicks(); auto r = httpGet(u, 256u << 20, 90, &giveUp);
+                    Uint32 from = SDL_GetTicks(); auto r = httpGet(u, 256u << 20, host + 1 < hosts ? 30 : 90, &giveUp);
                     LOG("%s: %d, %zu bytes in %u ms %s", what.c_str(), r.status, r.body.size(), SDL_GetTicks() - from, r.error.c_str());
-                    if (r.status >= 400 && r.status < 500 && r.status != 404) { refused = r.status; return r; }
-                    if (r.ok() || again == 2 || giveUp) return r;
+                    size_t b = r.body.find_first_not_of("\xEF\xBB\xBF \r\n\t"); const bool wrong = r.ok() && hosts > 1 && (b == std::string::npos || r.body[b] != begin);      // a page of somebody else at that address
+                    if (r.ok() && !wrong) { provider.works(); return r; }
+                    if (giveUp) return r;
+                    const bool no = r.status >= 400 && r.status < 500 && r.status != 404;
+                    if (turnedAway(r.status) && !mine && provider.automatic() && ++names < Provider::NAMES) { provider.name(name + names); LOG("asking as %s", Provider::shown(provider.name())); SDL_Delay(500); again--; continue; }
+                    provider.name(name);
+                    if (++host < hosts) { names = 0; provider.server(server + host); LOG("trying spare address %d", host); again--; continue; }
+                    provider.server(server); if (no) { refused = r.status; return r; }
+                    if (again == 2 || wrong) return r;
+                    host = names = 0;
                     for (int i = 0; i < 10 * (again + 1) && !giveUp; i++) SDL_Delay(200);
                 } };
             Xtream server(x.server, x.user, x.pass, [&](const std::string& u, bool& ok) {
                 std::string what = u.substr(std::min(u.size(), u.rfind("&action=") + 8));                  // never the account
-                auto r = kept(u, what, '[', anew, [&] { return ask(u, what); }); ok = r.ok(); return r.body; });
+                auto r = kept(u, what, '[', anew, [&](bool mine) { return ask(u, what, '[', mine); }); ok = r.ok(); return r.body; });
             if (x.xtream()) { api = server.loadLive(*lib, error); if (api && link && lib->live.empty()) api = false; }
             if (!api && link && !refused) { LOG("the API did not answer, reading the playlist: %s", error.c_str()); error.clear(); *lib = Library(); }
-            if (!api && !a.xtream() && !refused) { auto r = kept(a.url, "playlist", '#', anew, [&] { return ask(a.url, "playlist"); }); if (r.ok()) { *lib = parseM3u(r.body); if (lib->live.empty() && lib->movies.empty() && lib->series.empty()) error = "no channels in this list"; } else error = r.error; }
+            if (!api && !a.xtream() && !refused) { auto r = kept(a.url, "playlist", '#', anew, [&](bool mine) { return ask(a.url, "playlist", '#', mine); }); if (r.ok()) { *lib = parseM3u(r.body); if (lib->live.empty() && lib->movies.empty() && lib->series.empty()) error = "no channels in this list"; } else error = r.error; }
             const std::string lang = a.lang, no = std::to_string(refused); std::string sorry = L5("Je lijst laden lukt niet: ", "Your playlist did not load: ", "Deine Playlist lädt nicht: ", "Ta liste ne se charge pas : ", "Tu lista no se carga: ") + error;
             if (!api && refused) { error = "refused with " + no; sorry = L5("Je provider weigert de lijst (%). Probeer het later opnieuw of controleer je link.", "Your provider refuses the playlist (%). Try again later or check your link.", "Dein Anbieter verweigert die Playlist (%). Später erneut versuchen oder Link prüfen.", "Ton fournisseur refuse la liste (%). Réessaie plus tard ou vérifie le lien.", "Tu proveedor rechaza la lista (%). Inténtalo más tarde o revisa el enlace."); sorry.replace(sorry.find('%'), 1, no); }
             LOG("list: %zu channels, %zu movies, %zu series in %u ms %s", lib->live.size(), lib->movies.size(), lib->series.size(), SDL_GetTicks() - t, error.c_str());
@@ -730,6 +768,7 @@ int main(int, char**) { STEP("main");
             Account a{ formValue(body, "url"), formValue(body, "server"), formValue(body, "user"), formValue(body, "pass"), formValue(body, "lang"), formValue(body, "oskey") };
             a.langChosen = account.langChosen || (!a.lang.empty() && a.lang != account.lang); if (a.lang.empty()) a.lang = account.lang;
             if (a.osKey.empty()) a.osKey = account.osKey;
+            a.backup = formValue(body, "backup"); if (a.backup.empty() && a.empty()) a.backup = account.backup;
             if (a.empty()) { a.url = account.url; a.server = account.server; a.user = account.user; a.pass = account.pass; }                     // only the language
             if (!a.url.empty() && !formValue(body, "url").empty()) a.server.clear();
             bool ok = saveAccount(a); account = a; reload = true; wake(); nl = a.lang == "nl";
@@ -749,13 +788,13 @@ int main(int, char**) { STEP("main");
         relay.busy = true; relay.next = now + 3000; Account a = account; const std::string site = "https://ultimateiptvapp.com/api/v1/setup";
         phoneWork->post([&, a, site, p = relay.page]() mutable {
             std::vector<PhoneAnswer> got; bool fresh = false;
-            if (p.id.empty()) { auto r = phoneWork->web()({ "POST", site, phoneRequest(a.lang, !a.empty(), !a.osKey.empty()), { { "Content-Type", "application/json" } } }); fresh = r.ok() && phonePage(r.body, p); LOG("setup over the website: %s", fresh ? "ready" : r.error.empty() ? std::to_string(r.status).c_str() : r.error.c_str()); }
+            if (p.id.empty()) { auto r = phoneWork->web()({ "POST", site, phoneRequest(a.lang, !a.empty(), !a.osKey.empty(), !a.backup.empty()), { { "Content-Type", "application/json" } } }); fresh = r.ok() && phonePage(r.body, p); LOG("setup over the website: %s", fresh ? "ready" : r.error.empty() ? std::to_string(r.status).c_str() : r.error.c_str()); }
             else { auto r = phoneWork->web()({ "GET", site + "/" + p.id + "?k=" + p.secret, "", {} }); if (r.ok()) got = phoneAnswers(r.body); if (!got.empty()) { phoneWork->web()({ "DELETE", site + "/" + p.id + "?k=" + p.secret, "", {} }); p = {}; }      // nothing of it stays on the website
                 else if (r.status >= 400 && r.status < 500) p = {}; }
             later.post([&, p, got, fresh] {
                 relay.busy = false; bool other = p.id != relay.page.id; relay.page = p; if (other) { std::lock_guard l(m); address = p.url; wake(); } if (fresh) relay.next = SDL_GetTicks() + 3000;
                 for (auto& x : got) {
-                    { std::lock_guard l(m); Account n = account; if (!x.osKey.empty()) n.osKey = x.osKey; if (!x.same) { n.url = x.xtream ? "" : x.url; n.server = x.xtream ? x.url : ""; n.user = x.xtream ? x.user : ""; n.pass = x.xtream ? x.pass : ""; reload = true; } account = n; saveAccount(n); }
+                    { std::lock_guard l(m); Account n = account; if (!x.osKey.empty()) n.osKey = x.osKey; if (!x.same) { n.url = x.xtream ? "" : x.url; n.server = x.xtream ? x.url : ""; n.user = x.xtream ? x.user : ""; n.pass = x.xtream ? x.pass : ""; n.backup = x.backup; reload = true; } else if (!x.backup.empty() && x.backup != n.backup) { n.backup = x.backup; reload = true; } account = n; saveAccount(n); }
                     std::set<std::string> want; std::string w; for (char c : x.groups + ",") if (c == ',' || c == ';' || c == ' ') { if (w.size() >= 2 && w.size() <= 3) want.insert(w); w.clear(); } else w += (char)std::toupper((unsigned char)c);
                     if (!want.empty()) { prefs.live.want = prefs.films.want = want; prefs.save(); applyFilter(); }
                     const std::string lang = account.lang; message = L5("Ontvangen van je telefoon", "Received from your phone", "Vom Handy empfangen", "Reçu de ton téléphone", "Recibido del móvil"); messageUntil = SDL_GetTicks() + 5000; wake(); LOG("setup: received from the phone"); } }); }); };
@@ -830,6 +869,7 @@ int main(int, char**) { STEP("main");
         if (!toldUpdate && have && !waiting && !watching->on() && !app.walled() && !app.hasLetter() && message.empty() && laterVersion(license.latest, APP_VERSION)) {      // once per start, in the menus
             const std::string lang = account.lang; toldUpdate = dirty = true; messageUntil = SDL_GetTicks() + 12000; LOG("a new version: %s", license.latest.c_str());
             message = L5("Er is een nieuwe versie: ", "There is a new version: ", "Es gibt eine neue Version: ", "Une nouvelle version est disponible : ", "Hay una nueva versión: ") + license.latest + L5(". Werk de app bij in je homebrew-store.", ". Update the app in your homebrew store.", ". Aktualisiere die App in deinem Homebrew-Store.", ". Mets l’app à jour dans ton store homebrew.", ". Actualiza la app en tu tienda homebrew."); }
+        if (prefs.name < 0 && prefs.worked != provider.worked()) { prefs.worked = provider.worked(); prefs.save(); LOG("the provider wants the name %s", Provider::shown(prefs.worked)); }
         listLoaded = have; if (licensed && have && license.waits && nowMs() - trialAt > 60000) { trialAt = nowMs(); checkLicense(); }                   // there is something to watch: now the trial starts
         if (licensed && nowMs() - licenseAt > 6 * 3600000LL) checkLicense();
         if (licensed) { checkPaid(nowMs()); if (askNotice(nowMs())) dirty = true; }

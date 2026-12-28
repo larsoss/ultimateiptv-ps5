@@ -152,4 +152,7 @@ static const char* const MORE_LANGUAGES[][4] = {
     { ". Update the app in your homebrew store.", ". Atualize o app na sua loja de homebrew.", ". Uygulamayı homebrew mağazanızda güncelleyin.", ". حدّث التطبيق من متجر homebrew لديك." },
     { "Loading your playlist…", "Carregando a sua lista…", "Listeniz yükleniyor…", "جارٍ تحميل قائمتك…" },
     { "Loading movies and series…", "Carregando filmes e séries…", "Film ve diziler yükleniyor…", "جارٍ تحميل الأفلام والمسلسلات…" },
+    { "Name for your provider", "Nome para o seu provedor", "Sağlayıcınız için ad", "الاسم الظاهر لمزوّدك" },
+    { "Spare addresses", "Endereços reserva", "Yedek adresler", "عناوين احتياطية" },
+    { "Does your provider have more server addresses? Enter them on your phone. When the first one does not answer, the app takes the next by itself.", "O seu provedor tem mais endereços de servidor? Digite-os no celular. Se o primeiro não responder, o app usa o próximo sozinho.", "Sağlayıcınızın başka sunucu adresleri var mı? Telefonunuzdan girin. İlki yanıt vermezse uygulama kendiliğinden sıradakine geçer.", "هل لدى مزوّدك عناوين خوادم أخرى؟ أدخلها من هاتفك. إذا لم يستجب الأول ينتقل التطبيق تلقائيًا إلى التالي." },
 };

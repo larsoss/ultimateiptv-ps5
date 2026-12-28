@@ -31,6 +31,6 @@ for f in os.listdir(d):
         h, b = open(f"{d}/{f}").read().split("\n", 1); i, t = h.split(); open(f"{d}/{f}", "w").write(f"{i} {int(t) - 90000}\n{b}"); check("jan" not in h and "geheim" not in b, f"no account in {f}")
 say[0] = 451; l = run(FILMS); check("list: 1 channels" in l and asked.count("get_live_streams") == 1 and "get.php" not in asked, f"old and refused: the kept one, asked once {asked}")
 say[0] = 200; run(FILMS); check(asked.count("get_live_streams") == 1, "old: fetched anew")
-settings("piet"); say[0] = 451; l = run("refused with 451", 3); check("list: 0 channels" in l and asked == ["get_live_streams"], f"another account: not the list of the first, asked once {asked}")
+settings("piet"); say[0] = 451; l = run("refused with 451", 3); check("list: 0 channels" in l and asked == ["get_live_streams"] * 3, f"another account: not the list of the first, asked once with every name {asked}")
 say[0] = 200; l = run(FILMS); check(asked.count("get_live_streams") == 1, "accepted again: works")
 sys.exit(bad)

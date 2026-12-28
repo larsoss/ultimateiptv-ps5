@@ -1,4 +1,5 @@
 #include "core/http.hpp"
+#include "core/provider.hpp"
 #include "core/text.hpp"
 #include <algorithm>
 #include <arpa/inet.h>
@@ -62,7 +63,7 @@ bool dechunk(const std::string& in, std::string& out) {
 }
 HttpAnswer (*secureGet)(const std::string&, size_t, int, const std::atomic<bool>*) = nullptr;
 HttpAnswer httpGet(const std::string& address, size_t maxBytes, int timeout, const std::atomic<bool>* stop) {
-    std::string url = trim(address); HttpAnswer a;
+    std::string url = provider.route(trim(address)); const std::string agent = provider.agent(); HttpAnswer a;
     for (int hop = 0; hop < 6; hop++) {
         a = HttpAnswer();
         if (lower(url.substr(0, 8)) == "https://") { if (secureGet) return secureGet(url, maxBytes, timeout, stop); a.error = "https is not possible yet"; return a; }
@@ -74,7 +75,7 @@ HttpAnswer httpGet(const std::string& address, size_t maxBytes, int timeout, con
         size_t colon = where.rfind(':'); std::string host = where.substr(0, colon), port = colon == std::string::npos ? "80" : where.substr(colon + 1);
         Socket s;
         if (!s.open(host, port, std::min(timeout, 10))) { a.error = "no connection with " + host; return a; }
-        if (!Socket::send(s.fd, "GET " + path + " HTTP/1.1\r\nHost: " + where + "\r\nUser-Agent: UltimateIPTV/1.0 (PlayStation 5)\r\nAccept: */*\r\nConnection: close\r\n\r\n")) { a.error = "connection lost"; return a; }
+        if (!Socket::send(s.fd, "GET " + path + " HTTP/1.1\r\nHost: " + where + "\r\nUser-Agent: " + agent + "\r\nAccept: */*\r\nConnection: close\r\n\r\n")) { a.error = "connection lost"; return a; }
         std::string data; char buf[65536]; size_t head = std::string::npos, length = std::string::npos; bool chunked = false, closed = false;
         while (true) {
             if (head != std::string::npos && length != std::string::npos && data.size() >= head + length) break;

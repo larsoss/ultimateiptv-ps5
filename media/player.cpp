@@ -1,5 +1,7 @@
 #include "media/player.hpp"
+#include "core/provider.hpp"
 #include "core/text.hpp"
+#include "media/tonemap.hpp"
 #include <SDL.h>
 #include <algorithm>
 #include <atomic>
@@ -143,12 +145,13 @@ struct Player::Session {
         q.items.push_back({ std::move(p), serial }); cv.notify_all(); return true;
     }
     bool take(Queue& q, Queue::Item& it) { std::unique_lock l(m); cv.wait(l, [&] { return stop || quit || !q.items.empty(); }); if (stop || quit) return false; it = std::move(q.items.front()); q.items.pop_front(); if (it.p) q.bytes -= (size_t)it.p->size; cv.notify_all(); return true; }
-    bool quit = false;                                              // ends the decoders of one connection
+    bool opened = false; bool quit = false;                                              // ends the decoders of one connection
 
     void videoThread(AVCodecContext* c, AVRational tb, double start, AVRational rate) {
         SwsContext* sws = nullptr; int sw = 0, sh = 0, sf = -1, scs = -1, srange = -1; int bx = 0, by = 0, bw = W, bh = H;
         AVFilterGraph* graph = nullptr; AVFilterContext *in = nullptr, *out = nullptr;
-        Frame f(av_frame_alloc()), g(av_frame_alloc()); int mine = -1; double last = NONE, step = rate.num && rate.den ? av_q2d(av_inv_q(rate)) : 0.04; bool behind = false;
+        Frame f(av_frame_alloc()), g(av_frame_alloc()); int mine = -1; std::unique_ptr<ToneMap> tone; std::unique_ptr<Crew> crew; std::vector<uint8_t> flat; int strc = -1;
+        double last = NONE, step = rate.num && rate.den ? av_q2d(av_inv_q(rate)) : 0.04; bool behind = false;
         auto show = [&](AVFrame* v, double pts) {
             {
                 std::unique_lock l(m); cv.wait(l, [&] { return stop || quit || serial != mine || (int)pics.size() < PICTURES; });
@@ -157,24 +160,32 @@ struct Player::Session {
                 if (clockAt != NONE && !waiting && pts < now - 0.06 && pts > now - 10 && dropped % 8 != 7) { dropped++; return; }
             }
             AVRational sar = v->sample_aspect_ratio.num > 0 ? v->sample_aspect_ratio : c->sample_aspect_ratio.num > 0 ? c->sample_aspect_ratio : AVRational{ 1, 1 };
-            int cs = v->colorspace == AVCOL_SPC_UNSPECIFIED ? (v->height > 576 ? AVCOL_SPC_BT709 : AVCOL_SPC_SMPTE170M) : v->colorspace, range = v->color_range == AVCOL_RANGE_JPEG || v->format == AV_PIX_FMT_YUVJ420P;
-            if (!sws || sw != v->width || sh != v->height || sf != v->format || scs != cs || srange != range) {
+            int cs = v->colorspace == AVCOL_SPC_UNSPECIFIED ? (v->height > 576 ? AVCOL_SPC_BT709 : AVCOL_SPC_SMPTE170M) : v->colorspace, range = v->color_range == AVCOL_RANGE_JPEG || v->format == AV_PIX_FMT_YUVJ420P, trc = v->color_trc == AVCOL_TRC_SMPTE2084 || v->color_trc == AVCOL_TRC_ARIB_STD_B67 ? v->color_trc : 0;
+            if (!sws || sw != v->width || sh != v->height || sf != v->format || scs != cs || srange != range || strc != trc) {
+                if (trc && strc != trc) { tone = std::make_unique<ToneMap>(trc == AVCOL_TRC_SMPTE2084 ? ToneMap::PQ : ToneMap::HLG); if (!crew) crew = std::make_unique<Crew>(4); log(trc == AVCOL_TRC_SMPTE2084 ? "HDR10 to normal colours" : "HLG to normal colours"); }
                 double ratio = (double)v->width * sar.num / sar.den / v->height; bw = W; bh = (int)std::lround(W / ratio) & ~1; if (bh > H) { bh = H; bw = (int)std::lround(H * ratio) & ~31; }
                 if (std::abs(bh - H) < 12) bh = H;
                 if (std::abs(bw - W) < 12) bw = W;
                 bx = (W - bw) / 2 & ~15; by = (H - bh) / 2;
                 sws_freeContext(sws); sws = sws_alloc_context();
                 av_opt_set_int(sws, "srcw", v->width, 0); av_opt_set_int(sws, "srch", v->height, 0); av_opt_set_int(sws, "src_format", v->format, 0);
-                av_opt_set_int(sws, "dstw", bw, 0); av_opt_set_int(sws, "dsth", bh, 0); av_opt_set_int(sws, "dst_format", blueFirst ? AV_PIX_FMT_BGRA : AV_PIX_FMT_RGBA, 0);
+                av_opt_set_int(sws, "dstw", bw, 0); av_opt_set_int(sws, "dsth", bh, 0); av_opt_set_int(sws, "dst_format", trc ? AV_PIX_FMT_YUV444P10LE : blueFirst ? AV_PIX_FMT_BGRA : AV_PIX_FMT_RGBA, 0);
                 av_opt_set_int(sws, "sws_flags", v->width == bw && v->height == bh ? SWS_POINT : SWS_BILINEAR, 0); av_opt_set_int(sws, "threads", 4, 0);
-                sws_setColorspaceDetails(sws, sws_getCoefficients(cs == AVCOL_SPC_BT2020_NCL ? SWS_CS_BT2020 : cs == AVCOL_SPC_BT709 ? SWS_CS_ITU709 : SWS_CS_ITU601), range, sws_getCoefficients(SWS_CS_DEFAULT), 1, 0, 1 << 16, 1 << 16);
+                if (trc) { auto* k = sws_getCoefficients(SWS_CS_BT2020); sws_setColorspaceDetails(sws, k, range, k, 0, 0, 1 << 16, 1 << 16); }
+                else sws_setColorspaceDetails(sws, sws_getCoefficients(cs == AVCOL_SPC_BT2020_NCL ? SWS_CS_BT2020 : cs == AVCOL_SPC_BT709 ? SWS_CS_ITU709 : SWS_CS_ITU601), range, sws_getCoefficients(SWS_CS_DEFAULT), 1, 0, 1 << 16, 1 << 16);
                 if (sws_init_context(sws, nullptr, nullptr) < 0) { log("picture format not possible"); sws_freeContext(sws); sws = nullptr; return; }
-                sw = v->width; sh = v->height; sf = v->format; scs = cs; srange = range;
+                sw = v->width; sh = v->height; sf = v->format; scs = cs; srange = range; strc = trc;
                 std::lock_guard l(m); for (auto& p : pool) if (p.use_count() == 1) std::fill(p->px.begin(), p->px.end(), 0xFF000000u); pool.clear();
             }
             auto p = blank(); if (bw != W || bh != H) std::fill(p->px.begin(), p->px.end(), 0xFF000000u);
             uint8_t* d[4] = { (uint8_t*)(p->px.data() + (size_t)by * W + bx) }; int ls[4] = { W * 4 };
-            sws_scale(sws, v->data, v->linesize, 0, v->height, d, ls); p->pts = pts;
+            if (trc) {
+                const int row = (bw * 2 + 63) & ~63; const size_t plane = (size_t)row * bh; if (flat.size() != plane * 3 + 64) flat.resize(plane * 3 + 64);
+                uint8_t* base = flat.data() + (-(uintptr_t)flat.data() & 31); uint8_t* t[4] = { base, base + plane, base + plane * 2 }; const int ts[4] = { row, row, row };
+                sws_scale(sws, v->data, v->linesize, 0, v->height, t, ts);
+                crew->run([&](int i, int n) { tone->rows(t, ts, bw, bh * i / n, bh * (i + 1) / n, (uint32_t*)d[0], W, blueFirst); });
+            } else sws_scale(sws, v->data, v->linesize, 0, v->height, d, ls);
+            p->pts = pts;
             std::lock_guard l(m); if (serial != mine) { pool.push_back(p); return; }
             pics.push_back(p); cv.notify_all();
         };
@@ -264,10 +275,10 @@ struct Player::Session {
     Result once(double at) {
         AVFormatContext* ic = avformat_alloc_context(); ic->interrupt_callback = { interrupted, this };
         AVDictionary* o = nullptr;
-        av_dict_set(&o, "user_agent", AGENT, 0); av_dict_set(&o, "rw_timeout", "15000000", 0); av_dict_set(&o, "timeout", "15000000", 0);
+        av_dict_set(&o, "user_agent", provider.agent().c_str(), 0); av_dict_set(&o, "rw_timeout", "15000000", 0); av_dict_set(&o, "timeout", "15000000", 0);
         if (!live) { av_dict_set(&o, "reconnect", "1", 0); av_dict_set(&o, "reconnect_on_network_error", "1", 0); av_dict_set(&o, "reconnect_delay_max", "8", 0); }
         if (live) { av_dict_set(&o, "probesize", "3000000", 0); av_dict_set(&o, "analyzeduration", "2500000", 0); }
-        double t0 = seconds(); int e = avformat_open_input(&ic, url.c_str(), nullptr, &o); av_dict_free(&o);
+        double t0 = seconds(); int e = avformat_open_input(&ic, provider.route(url).c_str(), nullptr, &o); av_dict_free(&o);
         if (e < 0) { if (!stop) { log("open: " + err(e)); std::lock_guard l(m); status = httpStatusOf(e); } return Lost; }
         if ((e = avformat_find_stream_info(ic, nullptr)) < 0) { log("streams: " + err(e)); avformat_close_input(&ic); return Lost; }
         double start = ic->start_time == AV_NOPTS_VALUE ? 0 : (double)ic->start_time / AV_TIME_BASE;
@@ -299,6 +310,7 @@ struct Player::Session {
         if (v < 0 && a < 0) { log("nothing to play in this stream"); avformat_close_input(&ic); return Lost; }
         std::string about; if (v >= 0) { auto* p = ic->streams[v]->codecpar; about = std::to_string(p->width) + "x" + std::to_string(p->height) + " " + avcodec_get_name(p->codec_id); } if (a >= 0) about += (about.empty() ? "" : ", ") + std::string(avcodec_get_name(ic->streams[a]->codecpar->codec_id));
         log("opened in " + std::to_string((int)((seconds() - t0) * 1000)) + " ms: " + about + ", " + std::to_string(A.size()) + " sound, " + std::to_string(S.size()) + " subtitles");
+        opened = true; provider.works();
         if (at > 1 && !live) { int64_t ts = (int64_t)((at + start) * AV_TIME_BASE); if (avformat_seek_file(ic, -1, INT64_MIN, ts, ts, 0) < 0) at = 0; }
         {
             std::lock_guard l(m); clear(); quit = false; vs = v; as = a; ss = s; this->at = A; sbt = S; what = about; status = 0; target = live ? 0 : at; dur = live || ic->duration == AV_NOPTS_VALUE ? 0 : (double)ic->duration / AV_TIME_BASE;
@@ -360,14 +372,24 @@ struct Player::Session {
     }
     void run() {
         if (before.joinable()) before.join();                       // one connection at a time: many providers allow no more
+        int server = provider.server(), name = provider.name(), servers = 0, names = 0;
         for (int tries = 0; !stop;) {
             double t = seconds(); long had; { std::lock_guard l(m); had = shown; }
-            Result r = once(from); if (stop || r == Done) break;
+            opened = false; Result r = once(from); if (stop || r == Done) break;
             bool played; { std::lock_guard l(m); played = shown > had; if (played) { need = 1.5; } }
+            if (opened) { server = provider.server(); name = provider.name(); servers = names = 0; }
+            else {                                                                          // the server does not want this app, or is away: another name, another address
+                int code; { std::lock_guard l(m); code = status; } bool more = false;
+                if (turnedAway(code) && provider.automatic() && ++names < Provider::NAMES) { provider.name(name + names); more = true; }
+                else if (code != 404 && code != 429 && ++servers < provider.count()) { provider.name(name); names = 0; provider.server(server + servers); more = true; }
+                if (more) { log("trying another way in"); for (int i = 0; i < 3 && !stop; i++) SDL_Delay(150); continue; }
+                provider.name(name); provider.server(server);
+            }
             tries = played && seconds() - t > 10 ? 1 : tries + 1; bool give; { std::lock_guard l(m); give = tries >= (live ? 5 : 3) || status == 401 || status == 404; if (give) st = Failed; else if (hadPicture) st = Buffering; }
             if (give) { log("gave up after " + std::to_string(tries)); break; }
             for (int i = 0; i < 5 * tries && !stop; i++) SDL_Delay(150);
         }
+        if (!opened && (names || servers)) { provider.name(name); provider.server(server); }
         { std::lock_guard l(m); if (st != Failed && stop) st = Idle; log("closed, " + std::to_string(shown) + " pictures shown, " + std::to_string(dropped) + " skipped"); }
     }
 };
@@ -432,7 +454,7 @@ std::shared_ptr<Image> mediaPicture(const std::string& b) {
         for (int y = 0; y < im->h; y++) std::copy_n(t.data() + (size_t)y * row, im->w, im->px.data() + (size_t)y * im->w); }
     return im;
 }
-HttpAnswer mediaGet(const std::string& url, size_t maxBytes, int timeout, const std::atomic<bool>* stop) { return mediaRequest({ "GET", url, "", {} }, maxBytes, timeout, stop); }
+HttpAnswer mediaGet(const std::string& url, size_t maxBytes, int timeout, const std::atomic<bool>* stop) { return mediaRequest({ "GET", url, "", { { "User-Agent", provider.agent() } } }, maxBytes, timeout, stop); }
 HttpAnswer mediaRequest(const Request& q, size_t maxBytes, int timeout, const std::atomic<bool>* stop) {
     HttpAnswer a; AVIOContext* io = nullptr; AVDictionary* o = nullptr; std::string us = std::to_string((long long)timeout * 1000000), head, agent = AGENT;
     for (auto& h : q.headers) if (h.first == "User-Agent") agent = h.second; else head += h.first + ": " + h.second + "\r\n";

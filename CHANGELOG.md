@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.9 (test build)
+
+- Some providers refuse apps they do not know. When yours does, the app tries again by itself as IPTV Smarters and as VLC and remembers what
+  worked. You can also choose the name in Settings. A provider that gave the playlist before is not asked again with other names.
+- Spare server addresses: does your provider have more than one, enter them on your phone. When the first does not answer, the list and what
+  you watch come from the next. Favourites and what you watched stay the same.
+- HDR movies (HDR10 and HLG, often in 4K) have normal colours and brightness; they were grey and dull.
+- The sound and subtitles you choose are remembered per series, movie and channel.
+- Newest first: a row "Recently added" for movies and for series, and the newest first in every group, when the provider tells the date.
+
 ## 0.6.8 (test build)
 
 - Portuguese (Brazil), Turkish and Arabic. The app starts in the language of the console when it has that language. In Arabic the whole screen
