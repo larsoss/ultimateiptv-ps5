@@ -15,6 +15,8 @@ bool laterVersion(const std::string& a, const std::string& b);
 /** Has something been paid? Only asks, for a licence that has a code: often, so that a payment is seen at once. */
 Request paidRequest(const License& l);
 /** The maker left a message for this device (License::notice): fetch it, or say that it has been read. Only the device itself gets the text. */
+/** Tells one step of the day, see usage.hpp. */
+Request useRequest(const std::string& id, int step, bool trakt);
 Request noticeRequest(const std::string& deviceId, long long read = 0);
 /** hasList: a playlist has been loaded. Only yes or no, so that the free trial does not run before there is something to watch. */
 Request licenseRequest(const License& l, const std::string& deviceId, const std::string& version, bool hasList = true);

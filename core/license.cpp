@@ -31,6 +31,7 @@ bool laterVersion(const std::string& a, const std::string& b) {
     return std::lexicographical_compare(y, y + 3, x, x + 3);
 }
 Request paidRequest(const License& l) { return { "GET", SITE + "/api/v1/status?code=" + urlEncode(l.code), "", {} }; }
+Request useRequest(const std::string& id, int step, bool trakt) { return { "POST", SITE + "/api/v1/use", "{\"deviceId\":" + Json::quote(id) + ",\"platform\":\"ps5\",\"step\":" + std::to_string(step) + ",\"trakt\":" + (trakt ? "true" : "false") + "}", { { "Content-Type", "application/json" } } }; }
 Request noticeRequest(const std::string& id, long long read) { return { "POST", SITE + "/api/v1/notice", "{\"deviceId\":" + Json::quote(id) + ",\"platform\":\"ps5\"" + (read ? ",\"read\":" + std::to_string(read) : "") + "}", { { "Content-Type", "application/json" } } }; }
 Request licenseRequest(const License& l, const std::string& id, const std::string& version, bool hasList) {
     if (!l.code.empty() && l.status == "active" && !l.paidUntil) return { "GET", SITE + "/api/v1/status?code=" + urlEncode(l.code) + "&v=" + urlEncode(version) + (hasList ? "&list=1" : ""), "", {} };

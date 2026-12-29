@@ -1,6 +1,6 @@
 # The first start: the page that explains it, in the language of the console, and the trial that waits: welcome-test.py <program> [folder for pictures]
 import http.server, json, os, signal, subprocess, sys, tempfile, threading, time
-prog = sys.argv[1]; shots = sys.argv[2] if len(sys.argv) > 2 else None; bad = 0; running = False; asked = []; made = []; send = []
+prog = sys.argv[1]; shots = sys.argv[2] if len(sys.argv) > 2 else None; bad = 0; running = False; used = []; asked = []; made = []; send = []
 def check(c, m):
     global bad; print(("OK   " if c else "FAIL ") + m, flush=True); bad += not c
 class H(http.server.BaseHTTPRequestHandler):
@@ -10,6 +10,7 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         b = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode())
         if self.path.endswith("/api/v1/setup"): made.append(b); return self.answer(200, json.dumps({"id": "abc", "secret": "s", "url": "https://ultimateiptvapp.com/s/0123456789abcdef01", "ttl": 600000}))
+        if self.path.endswith("/api/v1/use"): used.append(b); return self.answer(200, "{}")
         asked.append(b); now = int(time.time() * 1000); r = {"code": "ABCD-EFGH", "status": "trial", "trialEnds": now + 3 * 86400000, "prices": {}, "serverTime": now}
         if not b["list"] and not running: r["trialWaits"] = True
         self.answer(200, json.dumps(r))
@@ -43,7 +44,7 @@ for number, lang in ((1, "en"), (6, "nl"), (4, "de"), (2, "fr"), (20, "es"), (5,
     if number not in (5, 7): a.shot("welcome-" + lang)
     a.end()
 asked.clear(); made.clear(); a = App(1); check(when(lambda: asked) and asked[0]["list"] is False, "no playlist yet: the trial waits"); time.sleep(1); a.keys("u"); a.shot("welcome-settings"); a.keys("d"); a.keys("o"); a.shot("welcome-look"); a.keys("o"); a.shot("welcome-again")
-n = len(asked); send.append({"type": "m3u", "url": base + "/list.m3u", "user": "", "pass": "", "groups": "", "sub": {}}); check(when(lambda: "list: 1 channels" in a.log()), "playlist from the phone"); check(when(lambda: len(asked) > n) and asked[-1]["list"] is True, "now the trial starts"); time.sleep(1); a.shot("welcome-done"); n = len(asked); time.sleep(3); check(len(asked) == n, "asked once"); check(a.settings()["lang"] == "en" and a.settings()["langset"] == "", "language is not a choice"); a.end()
+n = len(asked); send.append({"type": "m3u", "url": base + "/list.m3u", "user": "", "pass": "", "groups": "", "sub": {}}); check(when(lambda: "list: 1 channels" in a.log()), "playlist from the phone"); check(when(lambda: len(asked) > n) and asked[-1]["list"] is True, "now the trial starts"); check(when(lambda: used) and used[0]["step"] == 0 and used[0]["trakt"] is False and set(used[0]) == {"deviceId", "platform", "step", "trakt"}, "a day of use, told as a total"); time.sleep(1); a.shot("welcome-done"); n = len(asked); time.sleep(3); check(len(asked) == n, "asked once"); check(a.settings()["lang"] == "en" and a.settings()["langset"] == "", "language is not a choice"); a.end()
 L = {"url": base + "/list.m3u", "lang": "nl"}
 made.clear(); a = App(1, L); when(lambda: "list: 1" in a.log()); a.keys("u"); a.keys("o"); check(when(lambda: made) and made[0]["labels"]["save"] == WORDS["en"], "Dutch from an older version, English console: English"); a.end()
 made.clear(); a = App(1, dict(L, langset="1")); when(lambda: "list: 1" in a.log()); a.keys("u"); a.keys("o"); check(when(lambda: made) and made[0]["labels"]["save"] == WORDS["nl"], "chosen Dutch stays"); a.end()

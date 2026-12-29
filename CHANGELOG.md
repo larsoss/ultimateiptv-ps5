@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.11 (test build)
+
+- A new version now gets a window of its own in the menu, once per version, with how to update. After that it is the short line it was.
+- Settings, About: our Discord, with a QR code.
+- Totals for the maker: once a day per step the app tells whether Trakt is linked (yes or no) and about how long is watched (1 minute, 10 minutes,
+  1 hour, 3 hours). The website only adds this to the total of the day and does not keep it with your console. What you watch is never sent.
+
 ## 0.6.10 (test build)
 
 - A console whose trial began before 0.6.7 now also tells, once, that a playlist has loaded (only yes or no). Until now that only happened after

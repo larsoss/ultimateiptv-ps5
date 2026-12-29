@@ -6,6 +6,7 @@
 #include "core/opensubs.hpp"
 #include "core/srt.hpp"
 #include "core/trakt.hpp"
+#include "core/usage.hpp"
 #include "core/phone.hpp"
 #include "core/provider.hpp"
 #include "media/player.hpp"
@@ -113,17 +114,17 @@ static std::string say(const std::string& lang, const char* nl, const char* en, 
 
 /** What was chosen in Settings. */
 struct Prefs {
-    std::string audio, subtitle, last; bool automatic = true, box = false, clock = true, startLast = false; int size = 1, hours = 0, name = -1, worked = 0; bool told = false; GroupFilter live, films; std::string pin;       // pin: its hash. languages; empty: the original sound, the language of the app
+    std::string audio, subtitle, last, offered; bool automatic = true, box = false, clock = true, startLast = false; int size = 1, hours = 0, name = -1, worked = 0; bool told = false; GroupFilter live, films; std::string pin;       // pin: its hash. languages; empty: the original sound, the language of the app
     static constexpr int SIZES[3] = { 38, 46, 58 };
     void load() {
         Json j; if (!Json::parse(readFile(folder() + "/prefs.json"), j)) return;
-        audio = j.str("audio"); subtitle = j.str("subtitle"); last = j.str("last"); automatic = j.num("automatic", 1); box = j.num("box"); clock = j.num("clock", 1); startLast = j.num("startLast"); size = std::clamp((int)j.num("size", 1), 0, 2); hours = std::clamp((int)j.num("hours"), -12, 14);
+        audio = j.str("audio"); subtitle = j.str("subtitle"); last = j.str("last"); offered = j.str("offered"); automatic = j.num("automatic", 1); box = j.num("box"); clock = j.num("clock", 1); startLast = j.num("startLast"); size = std::clamp((int)j.num("size", 1), 0, 2); hours = std::clamp((int)j.num("hours"), -12, 14);
         name = std::clamp((int)j.num("name", -1), -1, Provider::NAMES - 1); worked = (int)j.num("worked"); told = j.num("told"); provider.choose(name, worked);
         live = GroupFilter::parse(j.str("live")); films = GroupFilter::parse(j.str("films")); for (auto& x : j["liveOff"].items) live.hide.insert(x.text); for (auto& x : j["filmsOff"].items) films.hide.insert(x.text); pin = j.str("pin"); for (auto& x : j["liveLock"].items) live.lock.insert(x.text); for (auto& x : j["filmsLock"].items) films.lock.insert(x.text); live.open = films.open = pin.empty();
     }
     void save() const {
         auto q = [](const std::string& x) { return Json::quote(x); }; auto list = [&](const std::set<std::string>& l) { std::string o = "["; for (auto& x : l) o += (o.size() > 1 ? "," : "") + q(x); return o + "]"; }; auto n = [](int x) { return std::to_string(x); };
-        writeFile(folder() + "/prefs.json", "{\"audio\":" + q(audio) + ",\"subtitle\":" + q(subtitle) + ",\"last\":" + q(last) + ",\"automatic\":" + n(automatic) + ",\"box\":" + n(box) + ",\"clock\":" + n(clock) + ",\"startLast\":" + n(startLast) + ",\"size\":" + n(size) + ",\"hours\":" + n(hours) + ",\"name\":" + n(name) + ",\"worked\":" + n(worked) + ",\"told\":" + n(told) + ",\"live\":" + q(live.text()) + ",\"films\":" + q(films.text()) + ",\"liveOff\":" + list(live.hide) + ",\"filmsOff\":" + list(films.hide) + ",\"pin\":" + q(pin) + ",\"liveLock\":" + list(live.lock) + ",\"filmsLock\":" + list(films.lock) + "}");
+        writeFile(folder() + "/prefs.json", "{\"audio\":" + q(audio) + ",\"subtitle\":" + q(subtitle) + ",\"last\":" + q(last) + ",\"offered\":" + q(offered) + ",\"automatic\":" + n(automatic) + ",\"box\":" + n(box) + ",\"clock\":" + n(clock) + ",\"startLast\":" + n(startLast) + ",\"size\":" + n(size) + ",\"hours\":" + n(hours) + ",\"name\":" + n(name) + ",\"worked\":" + n(worked) + ",\"told\":" + n(told) + ",\"live\":" + q(live.text()) + ",\"films\":" + q(films.text()) + ",\"liveOff\":" + list(live.hide) + ",\"filmsOff\":" + list(films.hide) + ",\"pin\":" + q(pin) + ",\"liveLock\":" + list(live.lock) + ",\"filmsLock\":" + list(films.lock) + "}");
     }
     std::string subtitleLang(const std::string& app) const { return subtitle.empty() ? app : subtitle; }
 };
@@ -225,6 +226,7 @@ public:
     Watching(App& a, Pictures& p, Fonts& f, bool blueFirst, Prefs& prefs, Later& later, Worker& web) : prefs(prefs), later(later), web(web), app(a), pictures(p), blueFirst(blueFirst), player(blueFirst, [](const std::string& s) { LOG("player: %s", s.c_str()); }), bar(0, 780, 1920, 300, f), busy(510, 400, 900, 260, f), menu(1260, 90, 640, 900, f), sub(0, 720, 1920, 340, f) { choices.load(); }
     std::function<void(Trakt::Action, const Title&, double)> scrobble; std::string osKey;
     bool on() const { return playing; }
+    bool running() const { return playing && player.state() == Player::Playing; }
     const Layer* pointer = nullptr; void touch() { changed = true; }
     double length() const { return play.archive.empty() ? player.duration() : (double)(play.program.end - play.program.start); }
     double place() const { return player.position() + shift; }
@@ -572,6 +574,7 @@ int main(int, char**) { STEP("main");
         Section& a = v[5]; a.icon = 4; a.title = L5("Over", "About", "Über", "À propos", "Acerca de"); a.note = L5("Mediaspeler voor je eigen afspeellijst. Verkoopt geen zenders, films of abonnementen: je koppelt je eigen bronnen.", "Media player for your own playlist. Sells no channels, movies or subscriptions: you connect your own sources.", "Mediaplayer für deine eigene Playlist. Verkauft keine Sender, Filme oder Abos.", "Lecteur multimédia pour ta propre liste. Ne vend ni chaînes, ni films, ni abonnements.", "Reproductor para tu propia lista. No vende canales, películas ni suscripciones.");
         a.rows = { { "license", L5("Licentie: ", "Licence: ", "Lizenz: ", "Licence : ", "Licencia: ") + licenseText(), license.code.empty() ? L5("Kies dit om opnieuw te controleren", "Choose this to check again", "Auswählen, um erneut zu prüfen", "Choisis ceci pour vérifier", "Elige esto para comprobar") : L5("Activatiecode ", "Activation code ", "Aktivierungscode ", "Code d’activation ", "Código de activación ") + license.code, S::Button } };
         a.rows.push_back({ "getapps", L5("Download voor Android en Windows", "Download for Android and Windows", "Download für Android und Windows", "Télécharger pour Android et Windows", "Descargar para Android y Windows"), L5("Scan de QR-code met je telefoon.", "Scan the QR code with your phone.", "Scanne den QR-Code mit dem Handy.", "Scanne le QR code avec ton téléphone.", "Escanea el código QR con el móvil."), S::Button });
+        a.rows.push_back({ "discord", L5("Praat mee op Discord", "Join us on Discord", "Rede mit auf Discord", "Rejoins-nous sur Discord", "Únete en Discord"), L5("Vragen, ideeën en nieuws. Scan de QR-code met je telefoon.", "Questions, ideas and news. Scan the QR code with your phone.", "Fragen, Ideen und Neues. Scanne den QR-Code mit dem Handy.", "Questions, idées et nouveautés. Scanne le QR code avec ton téléphone.", "Preguntas, ideas y novedades. Escanea el código QR con el móvil."), S::Button });
         std::string soon = L5("binnenkort", "coming soon", "bald", "bientôt", "próximamente"), only = L5("alleen via ", "only from ", "nur über ", "uniquement sur ", "solo en ") + "ultimateiptvapp.com"; auto also = [&](const char* n) { return L5("Ook voor ", "Also for ", "Auch für ", "Aussi pour ", "También para ") + n; };
         for (auto& x : std::vector<std::pair<std::string, std::string>>{ { also("Android"), only }, { also("Windows"), only }, { also("LG"), soon }, { also("Samsung"), soon },
             { L5("Website en support", "Website and support", "Website und Support", "Site et assistance", "Web y soporte"), "ultimateiptvapp.com" }, { L5("Versie", "Version", "Version", "Version", "Versión"), laterVersion(license.latest, APP_VERSION) ? APP_VERSION " · " + license.latest + L5(" is beschikbaar", " is available", " ist verfügbar", " est disponible", " está disponible") : std::string(APP_VERSION) } }) a.rows.push_back({ "", x.first, x.second, S::Info });
@@ -598,6 +601,18 @@ int main(int, char**) { STEP("main");
                 bool card = app.showsCard(license.code); license = l; writeFile(folder() + "/license.json", license.save()); seeLicense(); LOG("licence: %s, seen at once", l.status.c_str());
                 if (license.state(nowMs()) == License::Active) { const std::string lang = account.lang; if (card) app.setCard(showLicense()); message = L5("Betaling ontvangen. Bedankt! Deze PS5 is geactiveerd.", "Payment received. Thank you! This PS5 is activated.", "Zahlung erhalten. Danke! Diese PS5 ist aktiviert.", "Paiement reçu. Merci ! Cette PS5 est activée.", "Pago recibido. ¡Gracias! Esta PS5 está activada."); messageUntil = SDL_GetTicks() + 8000; }
                 wake(); }); }); };
+    // Totals for the website: how long is watched on a day and whether Trakt is linked. Not kept with the console, and never what is watched.
+    Usage usage; usage.load(readFile(folder() + "/usage.json")); long long useAt = 0, useAsk = 0, useKept = 0; bool telling = false;
+    auto countUse = [&](long long now) {
+        if (now - useAt < 1000 && now >= useAt) return;
+        char today[24]; std::time_t t = (std::time_t)(now / 1000); std::tm l{}; localtime_r(&t, &l); std::strftime(today, sizeof today, "%Y-%m-%d", &l);
+        usage.add(today, useAt && watching->running() ? (double)(now - useAt) / 1000 : 0, traktLinked); useAt = now;
+        if (now - useKept > 60000) { useKept = now; writeFile(folder() + "/usage.json", usage.save()); }
+        int step = usage.step(traktLinked); if (step < 0 || telling || !listLoaded || (now >= useAsk && now - useAsk < 60000 && useAsk)) return;
+        telling = true; phoneWork->post([&, step, id = deviceId, linked = step == 5 || usage.trakt, day = usage.day] {
+            auto a = phoneWork->web()(useRequest(id, step, linked));
+            later.post([&, step, day, ok = a.ok()] { telling = false; useAsk = ok ? 0 : nowMs(); if (ok && usage.day == day) { usage.told(step); writeFile(folder() + "/usage.json", usage.save()); } }); });
+    };
     // A message from the maker (support, not advertising): fetched once, shown in the menus, never over a film.
     auto askNotice = [&](long long now) {                                                                         // true: there is something to show
         if (noticeCard.on && !watching->on() && !app.hasLetter()) { app.setLetter(noticeCard); noticeCard = {}; return true; }
@@ -610,7 +625,7 @@ int main(int, char**) { STEP("main");
                 noticeCard = {}; noticeCard.on = true; noticeCard.title = L5("Bericht van Ultimate IPTV", "Message from Ultimate IPTV", "Nachricht von Ultimate IPTV", "Message d’Ultimate IPTV", "Mensaje de Ultimate IPTV"); noticeCard.text = text;
                 noticeCard.status = L5("Sluiten", "Close", "Schließen", "Fermer", "Cerrar"); wake(); }); });
         return false; };
-    app.onLetterClosed = [&] { phoneWork->post([&, id = deviceId, at = noticeSeen] { phoneWork->web()(noticeRequest(id, at)); }); };
+    app.onLetterClosed = [&] { if (noticeSeen) phoneWork->post([&, id = deviceId, at = noticeSeen] { phoneWork->web()(noticeRequest(id, at)); }); };
     app.onWallCheck = [&] { checkLicense(); };
     {                                                                                                             // the same PS5 keeps the same licence, also after installing again
         deviceId = trim(readFile(folder() + "/device"));
@@ -688,6 +703,7 @@ int main(int, char**) { STEP("main");
         else if (id == "sublang") languages(id, L5("Taal van de ondertitels", "Language of the subtitles", "Sprache der Untertitel", "Langue des sous-titres", "Idioma de los subtítulos"), LANGS, prefs.subtitle, L5("Als de app", "Same as the app", "Wie die App", "Comme l’app", "Como la app"));
         else if (id == "audio") languages(id, L5("Taal van het geluid", "Language of the sound", "Sprache des Tons", "Langue du son", "Idioma del sonido"), LANGS, prefs.audio, L5("Zoals in de film", "As in the movie", "Wie im Film", "Comme dans le film", "Como en la película"));
         else if (id == "auto") prefs.automatic = !prefs.automatic; else if (id == "box") prefs.box = !prefs.box; else if (id == "size") prefs.size = (prefs.size + step + 3) % 3;
+        else if (id == "discord") { const std::string lang = account.lang; Card c; c.on = true; c.title = L5("Praat mee op Discord", "Join us on Discord", "Rede mit auf Discord", "Rejoins-nous sur Discord", "Únete en Discord"); c.text = L5("Scan de QR-code met je telefoon, of ga naar het adres hieronder. Iedereen kan daar meelezen: deel dus nooit je afspeellijst, wachtwoord of activatiecode.", "Scan the QR code with your phone, or go to the address below. Everyone can read along there: never share your playlist, password or activation code.", "Scanne den QR-Code mit dem Handy oder öffne die Adresse unten. Dort lesen alle mit: Teile nie deine Playlist, dein Passwort oder deinen Aktivierungscode.", "Scanne le QR code avec ton téléphone ou va à l’adresse ci-dessous. Tout le monde peut y lire : ne partage jamais ta liste, ton mot de passe ou ton code d’activation.", "Escanea el código QR con el móvil o ve a la dirección de abajo. Allí todos pueden leer: no compartas nunca tu lista, tu contraseña ni tu código de activación."); c.status = "ultimateiptvapp.com/discord"; c.qr = "https://ultimateiptvapp.com/discord"; app.setCard(c); }
         else if (id == "getapps") { const std::string lang = account.lang; Card c; c.on = true; c.title = L5("Download voor Android en Windows", "Download for Android and Windows", "Download für Android und Windows", "Télécharger pour Android et Windows", "Descargar para Android y Windows"); c.text = L5("Scan de QR-code met je telefoon, of ga naar de website. Eén licentie geldt voor één toestel.", "Scan the QR code with your phone, or go to the website. One licence is for one device.", "Scanne den QR-Code mit dem Handy oder öffne die Website. Eine Lizenz gilt für ein Gerät.", "Scanne le QR code avec ton téléphone ou va sur le site. Une licence vaut pour un appareil.", "Escanea el código QR con el móvil o ve a la web. Una licencia vale para un dispositivo."); c.status = "ultimateiptvapp.com/download"; c.qr = "https://ultimateiptvapp.com/download"; app.setCard(c); }
         else if (id == "license") { if (license.code.empty()) checkLicense(); else app.setCard(showLicense()); }
         else if (id == "pinset") app.askPin(id, L5("Kies een pincode", "Choose a PIN", "PIN wählen", "Choisis un code PIN", "Elige un PIN"));
@@ -868,10 +884,13 @@ int main(int, char**) { STEP("main");
         if (freshNow && !started) { started = true; Play p; if (prefs.startLast && !app.walled() && !prefs.last.empty() && app.screen() == App::Menu && app.openChannel(prefs.last, p)) wanted = p; }
         if (!toldUpdate && have && !waiting && !watching->on() && !app.walled() && !app.hasLetter() && message.empty() && laterVersion(license.latest, APP_VERSION)) {      // once per start, in the menus
             const std::string lang = account.lang; toldUpdate = dirty = true; messageUntil = SDL_GetTicks() + 12000; LOG("a new version: %s", license.latest.c_str());
-            message = L5("Er is een nieuwe versie: ", "There is a new version: ", "Es gibt eine neue Version: ", "Une nouvelle version est disponible : ", "Hay una nueva versión: ") + license.latest + L5(". Werk de app bij in je homebrew-store.", ". Update the app in your homebrew store.", ". Aktualisiere die App in deinem Homebrew-Store.", ". Mets l’app à jour dans ton store homebrew.", ". Actualiza la app en tu tienda homebrew."); }
+            if (prefs.offered != license.latest) {                                                                  // the first time of every version: a whole window
+                prefs.offered = license.latest; prefs.save(); Card c; c.on = true; c.title = L5("Nieuwe versie: ", "New version: ", "Neue Version: ", "Nouvelle version : ", "Nueva versión: ") + license.latest; c.text = L5("Werk de app bij in je homebrew-store, bijvoorbeeld ProsperoStore of RecompStore. Sluit de app eerst. Je lijst, favorieten en instellingen blijven bewaard.", "Update the app in your homebrew store, for example ProsperoStore or RecompStore. Close the app first. Your playlist, favourites and settings are kept.", "Aktualisiere die App in deinem Homebrew-Store, zum Beispiel ProsperoStore oder RecompStore. Schließe vorher die App. Playlist, Favoriten und Einstellungen bleiben erhalten.", "Mets l’app à jour dans ton store homebrew, par exemple ProsperoStore ou RecompStore. Ferme d’abord l’app. Ta liste, tes favoris et tes réglages sont conservés.", "Actualiza la app en tu tienda homebrew, por ejemplo ProsperoStore o RecompStore. Cierra antes la app. Tu lista, tus favoritos y tus ajustes se conservan.") + "\n\n" + L5("Jij hebt nu ", "You have ", "Du hast ", "Tu as ", "Tienes ") + APP_VERSION + ".\n\n" + L5("Scan de QR-code met je telefoon voor uitleg en de stores.", "Scan the QR code with your phone for help and the stores.", "Scanne den QR-Code mit dem Handy: Hilfe und die Stores.", "Scanne le QR code avec ton téléphone pour l’aide et les stores.", "Escanea el código QR con el móvil para ver la ayuda y las tiendas."); c.status = L5("Sluiten", "Close", "Schließen", "Fermer", "Cerrar"); c.qr = "https://ultimateiptvapp.com/ps5"; app.setLetter(c); }
+            else message = L5("Er is een nieuwe versie: ", "There is a new version: ", "Es gibt eine neue Version: ", "Une nouvelle version est disponible : ", "Hay una nueva versión: ") + license.latest + L5(". Werk de app bij in je homebrew-store.", ". Update the app in your homebrew store.", ". Aktualisiere die App in deinem Homebrew-Store.", ". Mets l’app à jour dans ton store homebrew.", ". Actualiza la app en tu tienda homebrew."); }
         if (prefs.name < 0 && prefs.worked != provider.worked()) { prefs.worked = provider.worked(); prefs.save(); LOG("the provider wants the name %s", Provider::shown(prefs.worked)); }
         listLoaded = have; if (licensed && have && (license.waits || !prefs.told) && nowMs() - trialAt > 60000) { trialAt = nowMs(); checkLicense(); }  // there is something to watch: now the trial starts; told once, also when it runs already
         if (licensed && nowMs() - licenseAt > 6 * 3600000LL) checkLicense();
+        if (licensed) countUse(nowMs());
         if (licensed) { checkPaid(nowMs()); if (askNotice(nowMs())) dirty = true; }
         if (changedFilms) { match(); dirty = true; }
         if (traktLinked && !watching->on() && now - synced > 15u * 60000) { synced = now; syncTrakt(); }

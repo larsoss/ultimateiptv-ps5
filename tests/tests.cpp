@@ -4,6 +4,7 @@
 #include "core/groups.hpp"
 #include "core/phone.hpp"
 #include "core/license.hpp"
+#include "core/usage.hpp"
 #include "core/opensubs.hpp"
 #include "core/history.hpp"
 #include "core/json.hpp"
@@ -100,6 +101,9 @@ int main() {
       auto l = phoneAnswers(R"({"items":[{"type":"xtream","url":"http://h:80","user":"u","pass":"p","groups":"NL, BE","sub":{"key":"K"}},{"settings":{}},{"type":"m3u","url":"https://ongewijzigd","sub":{"key":"L"}}]})"); CHECK(l.size() == 2 && l[0].xtream && !l[0].same && l[0].osKey == "K" && l[1].same && l[1].osKey == "L"); }
     { License l; long long now = 1000000; CHECK(l.state(now) == License::Unknown); auto rq = licenseRequest(l, "ps5-abcdefgh", "1"); CHECK(rq.method == "POST" && rq.body.find("\"platform\":\"ps5\"") != std::string::npos);
         CHECK(l.take(R"({"code":"ABCD-EFGH","status":"trial","ended":null,"trialEnds":173800000,"tester":false,"free":true,"prices":{"6m":"3.99","1y":"5.99","life":"19.99"},"activateUrl":"https://u/activate?code=ABCD-EFGH","serverTime":1000000})", now)); CHECK(l.state(now) == License::Trial && l.daysLeft(now) == 2 && l.price6 == "3.99" && l.state(900000000000) == License::Trial);
+        { Usage u; u.add("a", 0, false); CHECK(u.step(false) == 0); u.told(0); CHECK(u.step(false) == -1 && u.step(true) == 5); u.told(5); CHECK(u.step(true) == -1);
+          for (int i = 0; i < 60; i++) u.add("a", 1, true); CHECK(!u.trakt && u.step(true) == 1); u.told(1); u.add("a", 5000, true); CHECK(u.seconds == 75); for (int i = 0; i < 800; i++) u.add("a", 15, true);
+          CHECK(u.step(true) == 2); u.told(2); CHECK(u.step(true) == 3); u.told(3); CHECK(u.step(true) == 4); u.told(4); Usage v; v.load(u.save()); CHECK(v.day == "a" && v.sent == 63 && v.step(true) == -1); v.add("b", 0, true); CHECK(v.step(true) == 0 && v.trakt && v.seconds == 0); }
         CHECK(laterVersion("0.6.10", "0.6.9") && laterVersion("1.0.0", "0.9.9") && !laterVersion("0.6.7", "0.6.7") && !laterVersion("0.6.6", "0.6.7") && !laterVersion("", "0.6.7") && !laterVersion("0.6.7", "host"));
         License k; CHECK(k.load(l.save()) && k.free && k.url == l.url && k.trialEnds == l.trialEnds); k.free = false; CHECK(k.state(now) == License::Trial && k.state(173800001) == License::Expired);
         CHECK(l.take(R"({"code":"ABCD-EFGH","status":"active","paidUntil":null,"serverTime":5})", 5) && l.state(1e15) == License::Active && licenseRequest(l, "x", "1.2.3").method == "GET" && licenseRequest(l, "x", "1.2.3").url.find("&v=1.2.3") != std::string::npos && paidRequest(l).url.find("&v=") == std::string::npos && !l.take("kapot", 5)); }
