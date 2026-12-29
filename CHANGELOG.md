@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.10 (test build)
+
+- A console whose trial began before 0.6.7 now also tells, once, that a playlist has loaded (only yes or no). Until now that only happened after
+  the app had been open for six hours.
+
 ## 0.6.9 (test build)
 
 - Some providers refuse apps they do not know. When yours does, the app tries again by itself as IPTV Smarters and as VLC and remembers what

@@ -113,17 +113,17 @@ static std::string say(const std::string& lang, const char* nl, const char* en, 
 
 /** What was chosen in Settings. */
 struct Prefs {
-    std::string audio, subtitle, last; bool automatic = true, box = false, clock = true, startLast = false; int size = 1, hours = 0, name = -1, worked = 0; GroupFilter live, films; std::string pin;       // pin: its hash. languages; empty: the original sound, the language of the app
+    std::string audio, subtitle, last; bool automatic = true, box = false, clock = true, startLast = false; int size = 1, hours = 0, name = -1, worked = 0; bool told = false; GroupFilter live, films; std::string pin;       // pin: its hash. languages; empty: the original sound, the language of the app
     static constexpr int SIZES[3] = { 38, 46, 58 };
     void load() {
         Json j; if (!Json::parse(readFile(folder() + "/prefs.json"), j)) return;
         audio = j.str("audio"); subtitle = j.str("subtitle"); last = j.str("last"); automatic = j.num("automatic", 1); box = j.num("box"); clock = j.num("clock", 1); startLast = j.num("startLast"); size = std::clamp((int)j.num("size", 1), 0, 2); hours = std::clamp((int)j.num("hours"), -12, 14);
-        name = std::clamp((int)j.num("name", -1), -1, Provider::NAMES - 1); worked = (int)j.num("worked"); provider.choose(name, worked);
+        name = std::clamp((int)j.num("name", -1), -1, Provider::NAMES - 1); worked = (int)j.num("worked"); told = j.num("told"); provider.choose(name, worked);
         live = GroupFilter::parse(j.str("live")); films = GroupFilter::parse(j.str("films")); for (auto& x : j["liveOff"].items) live.hide.insert(x.text); for (auto& x : j["filmsOff"].items) films.hide.insert(x.text); pin = j.str("pin"); for (auto& x : j["liveLock"].items) live.lock.insert(x.text); for (auto& x : j["filmsLock"].items) films.lock.insert(x.text); live.open = films.open = pin.empty();
     }
     void save() const {
         auto q = [](const std::string& x) { return Json::quote(x); }; auto list = [&](const std::set<std::string>& l) { std::string o = "["; for (auto& x : l) o += (o.size() > 1 ? "," : "") + q(x); return o + "]"; }; auto n = [](int x) { return std::to_string(x); };
-        writeFile(folder() + "/prefs.json", "{\"audio\":" + q(audio) + ",\"subtitle\":" + q(subtitle) + ",\"last\":" + q(last) + ",\"automatic\":" + n(automatic) + ",\"box\":" + n(box) + ",\"clock\":" + n(clock) + ",\"startLast\":" + n(startLast) + ",\"size\":" + n(size) + ",\"hours\":" + n(hours) + ",\"name\":" + n(name) + ",\"worked\":" + n(worked) + ",\"live\":" + q(live.text()) + ",\"films\":" + q(films.text()) + ",\"liveOff\":" + list(live.hide) + ",\"filmsOff\":" + list(films.hide) + ",\"pin\":" + q(pin) + ",\"liveLock\":" + list(live.lock) + ",\"filmsLock\":" + list(films.lock) + "}");
+        writeFile(folder() + "/prefs.json", "{\"audio\":" + q(audio) + ",\"subtitle\":" + q(subtitle) + ",\"last\":" + q(last) + ",\"automatic\":" + n(automatic) + ",\"box\":" + n(box) + ",\"clock\":" + n(clock) + ",\"startLast\":" + n(startLast) + ",\"size\":" + n(size) + ",\"hours\":" + n(hours) + ",\"name\":" + n(name) + ",\"worked\":" + n(worked) + ",\"told\":" + n(told) + ",\"live\":" + q(live.text()) + ",\"films\":" + q(films.text()) + ",\"liveOff\":" + list(live.hide) + ",\"filmsOff\":" + list(films.hide) + ",\"pin\":" + q(pin) + ",\"liveLock\":" + list(live.lock) + ",\"filmsLock\":" + list(films.lock) + "}");
     }
     std::string subtitleLang(const std::string& app) const { return subtitle.empty() ? app : subtitle; }
 };
@@ -584,7 +584,7 @@ int main(int, char**) { STEP("main");
         const std::string lang = account.lang; auto st = license.state(nowMs()); bool shut = st == License::Expired; if (shut) { watching->stop(); app.setWall(showLicense()); } else app.setWall({});
         app.setLicenseText(st == License::Trial ? licenseText() : "", st == License::Trial ? (license.free ? L5("Later wordt de app betaald", "Later the app becomes paid", "Später wird die App kostenpflichtig", "Plus tard l’app deviendra payante", "Más adelante la app será de pago") : L5("Activeren op ultimateiptvapp.com", "Activate on ultimateiptvapp.com", "Aktivieren auf ultimateiptvapp.com", "Activer sur ultimateiptvapp.com", "Actívala en ultimateiptvapp.com")) + " · code " + license.code : ""); };
     bool listLoaded = false; long long trialAt = 0;
-    auto checkLicense = [&] { licenseAt = nowMs(); web->post([&, l = license, id = deviceId, list = listLoaded]() mutable { auto a = web->web()(licenseRequest(l, id, APP_VERSION, list)); bool ok = a.ok() && l.take(a.body, (long long)std::time(nullptr) * 1000); LOG("licence: %s", ok ? (l.status + (l.free ? ", free test" : l.tester ? ", tester" : "")).c_str() : ("no answer " + a.error).c_str()); later.post([&, l, ok] { if (ok) { license = l; writeFile(folder() + "/license.json", license.save()); } else licenseAt = nowMs() - 6 * 3600000 + 60000; seeLicense(); }); }); };
+    auto checkLicense = [&] { licenseAt = nowMs(); web->post([&, l = license, id = deviceId, list = listLoaded]() mutable { auto a = web->web()(licenseRequest(l, id, APP_VERSION, list)); bool ok = a.ok() && l.take(a.body, (long long)std::time(nullptr) * 1000); LOG("licence: %s", ok ? (l.status + (l.free ? ", free test" : l.tester ? ", tester" : "")).c_str() : ("no answer " + a.error).c_str()); later.post([&, l, ok, list] { if (ok) { if (list && !prefs.told) { prefs.told = true; prefs.save(); } license = l; writeFile(folder() + "/license.json", license.save()); } else licenseAt = nowMs() - 6 * 3600000 + 60000; seeLicense(); }); }); };
     // Paying happens on the phone: ask every few seconds while the code is on the screen, every minute in the menus, now and then during a film.
     auto checkPaid = [&](long long now) {
         auto st = license.state(now); if (askingPaid || license.code.empty() || license.free || (st != License::Trial && st != License::Expired)) return;
@@ -870,7 +870,7 @@ int main(int, char**) { STEP("main");
             const std::string lang = account.lang; toldUpdate = dirty = true; messageUntil = SDL_GetTicks() + 12000; LOG("a new version: %s", license.latest.c_str());
             message = L5("Er is een nieuwe versie: ", "There is a new version: ", "Es gibt eine neue Version: ", "Une nouvelle version est disponible : ", "Hay una nueva versión: ") + license.latest + L5(". Werk de app bij in je homebrew-store.", ". Update the app in your homebrew store.", ". Aktualisiere die App in deinem Homebrew-Store.", ". Mets l’app à jour dans ton store homebrew.", ". Actualiza la app en tu tienda homebrew."); }
         if (prefs.name < 0 && prefs.worked != provider.worked()) { prefs.worked = provider.worked(); prefs.save(); LOG("the provider wants the name %s", Provider::shown(prefs.worked)); }
-        listLoaded = have; if (licensed && have && license.waits && nowMs() - trialAt > 60000) { trialAt = nowMs(); checkLicense(); }                   // there is something to watch: now the trial starts
+        listLoaded = have; if (licensed && have && (license.waits || !prefs.told) && nowMs() - trialAt > 60000) { trialAt = nowMs(); checkLicense(); }  // there is something to watch: now the trial starts; told once, also when it runs already
         if (licensed && nowMs() - licenseAt > 6 * 3600000LL) checkLicense();
         if (licensed) { checkPaid(nowMs()); if (askNotice(nowMs())) dirty = true; }
         if (changedFilms) { match(); dirty = true; }

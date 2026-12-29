@@ -1,6 +1,6 @@
 # The first start: the page that explains it, in the language of the console, and the trial that waits: welcome-test.py <program> [folder for pictures]
 import http.server, json, os, signal, subprocess, sys, tempfile, threading, time
-prog = sys.argv[1]; shots = sys.argv[2] if len(sys.argv) > 2 else None; bad = 0; asked = []; made = []; send = []
+prog = sys.argv[1]; shots = sys.argv[2] if len(sys.argv) > 2 else None; bad = 0; running = False; asked = []; made = []; send = []
 def check(c, m):
     global bad; print(("OK   " if c else "FAIL ") + m, flush=True); bad += not c
 class H(http.server.BaseHTTPRequestHandler):
@@ -11,7 +11,7 @@ class H(http.server.BaseHTTPRequestHandler):
         b = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode())
         if self.path.endswith("/api/v1/setup"): made.append(b); return self.answer(200, json.dumps({"id": "abc", "secret": "s", "url": "https://ultimateiptvapp.com/s/0123456789abcdef01", "ttl": 600000}))
         asked.append(b); now = int(time.time() * 1000); r = {"code": "ABCD-EFGH", "status": "trial", "trialEnds": now + 3 * 86400000, "prices": {}, "serverTime": now}
-        if not b["list"]: r["trialWaits"] = True
+        if not b["list"] and not running: r["trialWaits"] = True
         self.answer(200, json.dumps(r))
     def do_DELETE(self): self.answer(200, "{}")
     def do_GET(self):
@@ -26,8 +26,8 @@ def when(f, n=12):
         time.sleep(.1)
     return False
 class App:
-    def __init__(self, language, settings=None):
-        self.d = tempfile.mkdtemp()
+    def __init__(self, language, settings=None, d=None):
+        self.d = d or tempfile.mkdtemp()
         if settings is not None: json.dump(settings, open(self.d + "/settings.json", "w"))
         self.p = subprocess.Popen([prog], env=dict(os.environ, ULTIMATEIPTV_DATA=self.d, ULTIMATEIPTV_KEYS=self.d + "/keys", ULTIMATEIPTV_RELAY="1", ULTIMATEIPTV_WEB=base + "/web", ULTIMATEIPTV_SYSTEM_LANGUAGE=str(language), SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", ASAN_OPTIONS="detect_leaks=0"), stdout=subprocess.DEVNULL, stderr=open(self.d + "/err", "w"))
     def log(self): return open(self.d + "/log.txt").read() if os.path.exists(self.d + "/log.txt") else ""
@@ -48,4 +48,6 @@ L = {"url": base + "/list.m3u", "lang": "nl"}
 made.clear(); a = App(1, L); when(lambda: "list: 1" in a.log()); a.keys("u"); a.keys("o"); check(when(lambda: made) and made[0]["labels"]["save"] == WORDS["en"], "Dutch from an older version, English console: English"); a.end()
 made.clear(); a = App(1, dict(L, langset="1")); when(lambda: "list: 1" in a.log()); a.keys("u"); a.keys("o"); check(when(lambda: made) and made[0]["labels"]["save"] == WORDS["nl"], "chosen Dutch stays"); a.end()
 made.clear(); a = App(6, dict(L, lang="de")); when(lambda: "list: 1" in a.log()); a.keys("u"); a.keys("o"); check(when(lambda: made) and made[0]["labels"]["save"] == WORDS["de"], "another language was a choice"); a.end()
+running = True; asked.clear(); a = App(1, L); check(when(lambda: any(x["list"] for x in asked)), "a trial that runs already (started before 0.6.7): tells there is a playlist"); time.sleep(3); n = sum(x["list"] for x in asked); check(n == 1, "told once"); a.end()
+asked.clear(); os.remove(a.d + "/log.txt"); b = App(1, d=a.d); check(when(lambda: "list: 1" in b.log() and asked), "starts again"); time.sleep(3); check(not any(x["list"] for x in asked), "not told again at the next start"); b.end()
 sys.exit(bad)

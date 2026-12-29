@@ -7,7 +7,7 @@ The PS5 version of [Ultimate IPTV](https://ultimateiptvapp.com): live TV, movies
 
 Also in the [ProsperoStore](https://prosperostore.net/app/PPSA98686/). Only for a jailbroken PS5.
 
-> **Status: 0.6.9, test build.** Live TV, movies and series play, with sound and subtitles. Not yet tried
+> **Status: 0.6.10, test build.** Live TV, movies and series play, with sound and subtitles. Not yet tried
 > on many streams.
 
 ![Main menu](docs/menu.png)
@@ -90,7 +90,7 @@ newer; with an older one the program stops at once) and build its
 [SDL2](https://github.com/ps5-payload-dev/SDL) as a static library, then:
 
 ```sh
-PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk SDL=/path/to/sdl VERSION=0.6.9 platform/ps5/build.sh
+PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk SDL=/path/to/sdl VERSION=0.6.10 platform/ps5/build.sh
 ```
 
 The player needs FFmpeg and mbedTLS: `platform/deps.sh ps5 <sources> <folder>`, then give that folder as `AV` to `build.sh`.
@@ -100,7 +100,7 @@ start-up code, converter and `libc.prx` of [ps5-native-app-boilerplate](https://
 (run `make` there once):
 
 ```sh
-BOILER=/path/to/boilerplate SDL=/path/to/sdl AV=/path/to/av VERSION=0.6.9 platform/ps5/build-app.sh   # build/PPSA98686.zip
+BOILER=/path/to/boilerplate SDL=/path/to/sdl AV=/path/to/av VERSION=0.6.10 platform/ps5/build-app.sh   # build/PPSA98686.zip
 ```
 
 As a title the app may not listen on the network, so setting up with a phone goes over ultimateiptvapp.com, and it gets its memory from the
