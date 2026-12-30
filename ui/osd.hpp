@@ -13,6 +13,9 @@ struct Osd {
 };
 struct OsdMenu { struct Line { std::string text; bool head = false, on = false; }; std::vector<Line> lines; int at = 0, first = 0; static constexpr int SHOWN = 13; void show() { int n = (int)lines.size(); first = std::max(0, std::min(std::max(at - SHOWN + 1, std::min(first, at)), n - SHOWN)); } };
 std::string timeText(double seconds);
+/** In which order tracks are shown: the chosen one, your language, the language of the app, English, then as they are in the file. Forced ones after full ones.
+    Each track is its language and its name. */
+std::vector<int> trackOrder(const std::vector<std::pair<std::string, std::string>>& tracks, int chosen, const std::string& own, const std::string& app);
 std::string languageName(const std::string& code);                              // "nl" -> "Nederlands"
 
 /** A see-through layer: drawn once, then laid over every picture. */

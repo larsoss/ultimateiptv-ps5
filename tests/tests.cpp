@@ -1,3 +1,4 @@
+#include "ui/osd.hpp"
 // Host tests: make test
 #include "core/epg.hpp"
 #include "core/favorites.hpp"
@@ -111,6 +112,9 @@ int main() {
     CHECK(groupCode("NL | SPORT") == "NL" && groupCode("|BE| Kids") == "BE" && groupCode("[ALL] Netflix") == "ALL" && groupCode("NEDERLAND HD") == "NL" && groupCode("België") == "BE" && groupCode("NL Sport") == "NL" && groupCode("FINLAND") == "" && groupCode("UFC EVENTS") == "" && groupCode("Films") == "" && groupCode("★ DE ★ Kino") == "DE" && groupCode("4K | x") == "" && groupCode("") == "");
     { auto f = GroupFilter::parse("nl, be"); CHECK(f.text() == "BE, NL" && f.keep("NL | SPORT") && f.keep("|BE| Kids") && !f.keep("DE | SPORT") && !f.keep("FINLAND") && f.keep("Sport (NL)") && !f.keep("Films") && GroupFilter().keep("x")); f.hide.insert("NL | SPORT"); CHECK(!f.keep("NL | SPORT") && f.country("NL | SPORT") && f.keep("NL | KIDS")); f.want.insert("-"); CHECK(f.keep("Films") && !f.keep("TR | X")); }
     { History x; x.follow("5", 10); x.follow("7", 20); x.setSeen("a", 5); x.setElsewhere("b", 100, 200, 9); x.setPosition("c", 100, 5000, 50); x.setSeen("c", 40); History y; CHECK(y.load(x.save()) && y.followed() == std::vector<std::string>({ "7", "5" }) && y.seen("a") && y.resumeAt("b") == 100 && !y.seen("c")); }
+    CHECK(episodeName("[ALL] Emily in Paris (2020) S02 E03 - Naar de zon", "[ALL] Emily in Paris") == "Naar de zon" && episodeName("MobLand S01E02", "MobLand") == "" && episodeName("MobLand - Pilot", "MobLand") == "Pilot" && episodeName("Pilot", "MobLand") == "Pilot");
+    CHECK(episodeName("Emily in Paris (2020) - S02E03", "Emily in Paris") == "" && episodeName("Darkness", "Dark") == "Darkness" && episodeName("", "Dark") == "" && episodeName("The S1 Secret", "Dark") == "The S1 Secret");
+    CHECK(trackOrder({ { "en", "" }, { "tr", "" }, { "nl", "Forced" }, { "nl", "" }, { "de", "" } }, -1, "nl", "nl") == std::vector<int>({ 3, 2, 0, 1, 4 }) && trackOrder({ { "en", "" }, { "tr", "" }, { "nl", "" } }, 1, "nl", "nl") == std::vector<int>({ 1, 2, 0 }));
     // subtitles
     auto cues = parseSubtitles("1\r\n00:00:01,500 --> 00:00:03,000\r\n<i>Hallo</i>\r\nwereld\r\n\r\n2\r\n00:01:00.5 --> 00:01:02.000 align:start\r\n{\\an8}Dag\r\n"); CHECK(cues.size() == 2 && cues[0].text == "Hallo\nwereld" && cues[1].from == 60500 && cues[1].text == "Dag");
     CHECK(cueAt(cues, 1500) == &cues[0] && !cueAt(cues, 3000) && !cueAt(cues, 0)); CHECK(parseSubtitles("WEBVTT\n\n00:01.000 --> 00:02.000\nx\n").size() == 1);
@@ -129,5 +133,15 @@ int main() {
       std::vector<int> ch; a.onChoice = [&](const std::string&, int i) { ch.push_back(i); }; a.choose("m", "Landen", { "NL", "BE" }, 0, { false, true }); K({ Key::Ok }); CHECK(a.isTicked(0)); K({ Key::Down, Key::Ok }); CHECK(!a.isTicked(1)); K({ Key::Back }); CHECK(ch == std::vector<int>({ 0, 1, -1 }));
       a.onChoice = [&](const std::string&, int i) { got = i; }; a.onSetting = [&](const std::string& id, int) { set = id; a.choose("lang", "Taal", { "nl", "en", "de" }, 1); }; }
     K({ Key::Right, Key::Down, Key::Ok }); CHECK(set == "y" && a.screen() == App::Options); K({ Key::Down, Key::Ok }); CHECK(got == 2); K({ Key::Back, Key::Back }); CHECK(a.screen() == App::Details);
+    { // seasons: a row of its own above the episodes
+        App b({ nullptr, [&](const Play& p) { played = p.sub; }, nullptr, nullptr, nullptr, nullptr, [] { return 0LL; }, nullptr }); std::string l = "#EXTM3U\n";
+        for (int q = 1; q < 14; q++) for (int n = 1; n < 4; n++) l += "#EXTINF:-1 group-title=\"Series\",Dark S" + std::to_string(q) + "E0" + std::to_string(n) + " - Deel " + std::to_string(n) + "\nhttp://s/" + std::to_string(q) + "-" + std::to_string(n) + ".mp4\n";
+        b.setLibrary(parseM3u(l)); auto B = [&](std::initializer_list<Key> ks) { for (Key k : ks) b.key(k); }; Fonts fn; fn.load("assets/fonts"); Canvas cv(1920, 1080, fn);
+        b.history.setPosition("http://s/2-1.mp4", 2690, 2700, 9); b.history.setSeen("http://s/2-1.mp4", 9);
+        B({ Key::Right, Key::Ok, Key::Ok }); CHECK(b.screen() == App::Details); B({ Key::Down, Key::Left, Key::Right, Key::Down, Key::Ok }); CHECK(played.rfind("S", 0) == 0);
+        B({ Key::Up }); for (int i = 0; i < 20; i++) b.key(Key::PageUp); B({ Key::Down, Key::Ok }); CHECK(played == "S1 E1 · Deel 1"); B({ Key::Up, Key::Right, Key::Down, Key::Ok }); CHECK(played == "S2 E2 · Deel 2");       // the first one not seen
+        for (int i = 0; i < 20; i++) b.key(Key::PageDown); b.key(Key::Ok); CHECK(played == "S13 E1 · Deel 1"); b.draw(cv); b.click(210, 600); b.draw(cv); B({ Key::Down, Key::Ok }); CHECK(played.rfind("S", 0) == 0 && played != "S13 E1 · Deel 1");
+        B({ Key::Up, Key::Up, Key::Ok }); CHECK(played.rfind("S", 0) == 0); B({ Key::Back }); CHECK(b.screen() == App::Shows);
+    }
     std::printf(bad ? "%d checks failed\n" : "all checks passed\n", bad); return bad != 0;
 }

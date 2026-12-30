@@ -6,6 +6,11 @@
 namespace ui4 {
 namespace { const Color ACCENT = rgb(0xFF9A4D), DARK = rgb(0x1A0F08), WHITE = rgb(0xF6F1EC), SOFT = rgb(0xC9BEB4); }
 std::string timeText(double s) { long long n = std::max(0LL, (long long)s); char b[32]; if (n >= 3600) std::snprintf(b, sizeof b, "%lld:%02lld:%02lld", n / 3600, n / 60 % 60, n % 60); else std::snprintf(b, sizeof b, "%lld:%02lld", n / 60, n % 60); return b; }
+std::vector<int> trackOrder(const std::vector<std::pair<std::string, std::string>>& l, int chosen, const std::string& own, const std::string& app) {
+    std::vector<int> o; for (int i = 0; i < (int)l.size(); i++) o.push_back(i);
+    auto rank = [&](int i) { if (i == chosen) return -1; auto& c = l[i].first; int r = c.empty() ? 4 : c == own ? 0 : c == app ? 1 : c == "en" ? 2 : 4; return r * 2 + (lower(l[i].second).find("forced") != std::string::npos); };
+    std::stable_sort(o.begin(), o.end(), [&](int a, int b) { return rank(a) < rank(b); }); return o;
+}
 std::string languageName(const std::string& c) {
     static const char* N[][2] = { { "nl", "Nederlands" }, { "en", "English" }, { "de", "Deutsch" }, { "fr", "Français" }, { "es", "Español" }, { "it", "Italiano" }, { "tr", "Türkçe" }, { "pt", "Português" }, { "pl", "Polski" }, { "ar", "Arabic" }, { "ru", "Русский" }, { "sv", "Svenska" }, { "no", "Norsk" }, { "da", "Dansk" }, { "fi", "Suomi" },
         { "ro", "Română" }, { "el", "Greek" }, { "hu", "Magyar" }, { "cs", "Čeština" }, { "ja", "Japanese" }, { "ko", "Korean" }, { "zh", "Chinese" }, { "uk", "Українська" }, { "hr", "Hrvatski" }, { "sr", "Srpski" }, { "bg", "Български" }, { "he", "Hebrew" }, { "hi", "Hindi" }, { "qaa", "Original" } };
@@ -74,6 +79,7 @@ void drawTracks(Canvas& c, const OsdMenu& m) {
         if (l.on) c.box({ p.x + 34, y + 25, 14, 14 }, 7, f ? DARK : ACCENT);
         c.text(p.x + 64, y + 42, l.text, 27, l.on ? Fonts::SemiBold : Fonts::Regular, f ? DARK : WHITE, 500);
     }
+    if (n > shown) { float th = p.h - 60, k = std::max(40.f, th * shown / (float)n); c.box({ p.x + p.w - 13, p.y + 30 + (th - k) * (float)first / (float)(n - shown), 5, k }, 2, rgb(0xFFFFFF, .35f)); }
 }
 void drawSubtitle(Canvas& c, const std::string& text, int size, bool box) {
     std::vector<std::string> lines; for (size_t i = 0; i <= text.size();) {

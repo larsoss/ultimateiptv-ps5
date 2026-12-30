@@ -16,6 +16,8 @@ uint32_t nextCodepoint(std::string_view s, size_t& i);       // advances i; 0xFF
 std::string titleKey(std::string_view title);                // "The Matrix (1999)" -> "matrix": same title, other copy
 struct Episode { int season = 0, number = 0; std::string series; };
 bool parseEpisode(std::string_view title, Episode& out);     // "Show S01E02 Name"
+/** What the episode itself is called: "Show (2020) S01E02 - Name" is "Name", and nothing when only the series and the number are there. */
+std::string episodeName(std::string_view title, std::string_view series);
 int yearOf(std::string_view title);                          // "(1999)" -> 1999, otherwise 0
 std::string withoutYear(std::string_view title);
 }

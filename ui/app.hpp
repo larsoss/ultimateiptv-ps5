@@ -78,7 +78,7 @@ public:
     void refresh();                                                              // after watching: "continue watching" again
 private:
     Card letter; void drawOver(Canvas&, const Card&);
-    enum HitKind { HNothing, HMenu, HRail, HCats, HGroup, HChan, HPick, HTile, HButton, HEpisode, HCast, HKey, HProgram, HGuideRow, HPin, HSection, HLine, HLess, HMore, HChoice, HBack };
+    enum HitKind { HNothing, HMenu, HRail, HCats, HGroup, HChan, HPick, HTile, HButton, HEpisode, HSeason, HCast, HKey, HProgram, HGuideRow, HPin, HSection, HLine, HLess, HMore, HChoice, HBack };
     struct Hit { Rect r; HitKind kind; int a, b; }; std::vector<Hit> hits; void hit(Rect r, HitKind k, int a = 0, int b = 0) { hits.push_back({ r, k, a, b }); } const Hit* at(float x, float y) const;
     void drawWelcome(Canvas&); void drawTop(Canvas&); bool noList = false, lookAround = false;
     void drawQr(Canvas&, const std::string&, float x, float y, float size); void index();
@@ -113,6 +113,7 @@ private:
     std::vector<std::string> groups; std::vector<std::vector<int>> inGroup; int group = 0, chan = 0, chanRow = 0; bool onGroups = false, picking = false; int pick = 0;
     std::vector<Row> rows; int row = 0;
     std::vector<Section> sections; int section = 0, line = 0; bool onLines = false; Screen beforeOptions = Menu; std::string choiceId, choiceTitle; std::vector<std::string> choices; std::vector<bool> ticked; int choiceAt = 0, choiceFirst = 0, pickFirst = 0; Card card, wall; GroupFilter liveFilter, filmFilter; std::string licenseA, licenseB; bool clockOn = true; int clockHours = 0;
-    Tile cur; int button = 0, episode = 0, epFirst = 0; bool onEpisodes = false;
+    Tile cur; int button = 0, episode = 0, epFirst = 0; bool onEpisodes = false, onSeasons = false;
+    std::vector<int> seasons() const; void toSeason(int season); void stepSeason(int step); void drawSeasons(Canvas&);
 };
 }

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.12 (test build)
+
+- Series: choose a season. A row with all seasons above the episodes; L1 and R1 also go to the previous and next season. The app starts at the
+  first episode of the season you have not seen.
+- Episodes show their own name, without the name of the series before it.
+- Movies and episodes with many languages: in "Sound and subtitles" yours come first and the rest is behind "More", so the subtitles are in view
+  at once. A bar at the side shows when a list goes on.
+
 ## 0.6.11 (test build)
 
 - A new version now gets a window of its own in the menu, once per version, with how to update. After that it is the short line it was.

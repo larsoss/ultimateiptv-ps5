@@ -1,3 +1,4 @@
+#include <cstring>
 #include "core/text.hpp"
 #include <vector>
 #include <cctype>
@@ -119,5 +120,20 @@ bool parseEpisode(std::string_view t, Episode& out) {
         return true;
     }
     return false;
+}
+std::string episodeName(std::string_view title, std::string_view series) {
+    std::string t = trim(title), own = trim(series); Episode ep; bool number = parseEpisode(t, ep); size_t from = 0;
+    if (number) {       // after S01E02
+        for (size_t i = ep.series.size(); i + 3 < t.size(); i++) {
+            size_t p = i; if ((t[p] | 32) != 's' || !std::isdigit((unsigned char)t[++p])) continue;
+            while (p < t.size() && std::isdigit((unsigned char)t[p])) p++;
+            while (p < t.size() && t[p] == ' ') p++;
+            if (p >= t.size() || (t[p] | 32) != 'e') continue;
+            p++; while (p < t.size() && std::isdigit((unsigned char)t[p])) p++;
+            from = p; break;
+        }
+    } else if (!own.empty() && lower(t).rfind(lower(own), 0) == 0 && (t.size() == own.size() || !std::isalnum((unsigned char)t[own.size()]))) from = own.size();
+    t = t.substr(from); size_t a = 0; while (from && a < t.size() && std::strchr(" -:.|_", t[a])) a++;
+    return trim(t.substr(a));
 }
 }

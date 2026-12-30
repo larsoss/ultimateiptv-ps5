@@ -45,7 +45,7 @@ bool App::keyRail(Key k) {
         return true;
     }
     if (k != Key::Left) return false;
-    bool edge = scr == Live ? !picking && !onGroups && (groups.empty() || chan % 6 == 0) : (scr == Movies || scr == Shows) ? rows.empty() || rows[row].focus == 0 : scr == Search ? !onFound && keyAt % 6 == 0 : scr == Details ? !onEpisodes && !onCast && button == 0 : scr == People ? roles.empty() || roles[rolesRow].focus == 0 : false;
+    bool edge = scr == Live ? !picking && !onGroups && (groups.empty() || chan % 6 == 0) : (scr == Movies || scr == Shows) ? rows.empty() || rows[row].focus == 0 : scr == Search ? !onFound && keyAt % 6 == 0 : scr == Details ? onSeasons ? lib.series[cur.series].episodes[episode].season == seasons().front() : !onEpisodes && !onCast && button == 0 : scr == People ? roles.empty() || roles[rolesRow].focus == 0 : false;
     if (!edge) return false;
     onRail = true; railMouse = false; railAt = scr == Search ? 0 : scr == Live ? 3 : scr == Shows || (scr == Details && back == Shows) ? 2 : 1; return true;
 }
@@ -54,6 +54,31 @@ void App::drawRowList(Canvas& c, std::vector<Row>& l, int at, float left, float 
     for (int i = at; i < (int)l.size() && i < at + 2; i++) {
         const Row& r = l[i]; float top = y + (i - at) * 470.f; c.text(left, top + 10, r.title, 30, Fonts::ExtraBold, WHITE, 1500);
         for (int k = r.first; k < std::min((int)r.tiles.size(), r.first + tiles + 1); k++) { Rect p{ left + (k - r.first) * 244.f, top + 34, 220, 330 }; bool f = focused && i == at && k == r.focus; hit(p, HTile, i, k); poster(c, r.tiles[k], p, f); c.text(p.x, p.y + 366, tileTitle(r.tiles[k]), 22, Fonts::SemiBold, WHITE, 220); }
+    }
+}
+// ---- seasons of a series: a row of buttons above the episodes; moving along it takes the episodes with it
+std::vector<int> App::seasons() const { std::vector<int> l; for (auto& e : lib.series[cur.series].episodes) if (l.empty() || l.back() != e.season) l.push_back(e.season); return l; }
+void App::toSeason(int season) {
+    auto& e = lib.series[cur.series].episodes; int first = -1, next = -1;
+    for (int i = 0; i < (int)e.size(); i++) if (e[i].season == season) { if (first < 0) first = i; if (next < 0 && !history.seen(e[i].id)) next = i; }
+    if (first < 0) return;
+    episode = next < 0 ? first : next; epFirst = std::max(first, episode - 1); onSeasons = true; onEpisodes = onCast = false;
+}
+void App::stepSeason(int step) {
+    bool below = onEpisodes, row = onSeasons, cast = onCast; auto l = seasons(); int at = (int)(std::find(l.begin(), l.end(), lib.series[cur.series].episodes[episode].season) - l.begin()), to = std::clamp(at + step, 0, (int)l.size() - 1);
+    if (to != at) toSeason(l[to]); onEpisodes = below; onSeasons = row; onCast = cast;
+}
+void App::drawSeasons(Canvas& c) {
+    auto l = seasons(); int now = lib.series[cur.series].episodes[episode].season, at = (int)(std::find(l.begin(), l.end(), now) - l.begin()); auto name = [&](int n) { return n ? t("season") + " " + std::to_string(n) : t("specials"); };
+    if (l.size() < 2) { c.text(LEFT, 610, name(now), 30, Fonts::ExtraBold, WHITE); return; }
+    std::vector<float> w; for (int n : l) w.push_back(c.measure(name(n), 22, Fonts::SemiBold) + 44);
+    // the chosen season is always in view, with the one before it
+    const float RIGHT = 1880; int first = 0; auto end = [&](int from) { float x = LEFT; for (int i = from; i <= std::min(at + 1, (int)l.size() - 1); i++) x += w[i] + 12; return x; }; while (first < at && end(first) > RIGHT) first++;
+    float x = LEFT;
+    for (int i = first; i < (int)l.size() && x + w[i] <= RIGHT; i++) {
+        Rect r{ x, 582, w[i], 46 }; hit(r, HSeason, l[i]); bool on = i == at, f = on && onSeasons;
+        if (f) c.shadow(r, 23, 22, rgb(0xE8772E, .45f)); c.box(r, 23, f ? ACCENT : rgb(0xFFFFFF, on ? .22f : .08f)); if (on && !f) c.border(r, 23, 2, ACCENT);
+        c.text(x + 22, 612, name(l[i]), 22, Fonts::SemiBold, f ? DARK : on ? WHITE : SOFT); x += w[i] + 12;
     }
 }
 // ---- search

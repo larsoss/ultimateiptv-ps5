@@ -10,6 +10,7 @@ static const char* const MORE_LANGUAGES[][4] = {
     { "Off", "Desligado", "Kapalı", "متوقف" },
     { "Searching…", "Buscando…", "Aranıyor…", "جارٍ البحث…" },
     { "No more downloads today", "Sem mais downloads hoje", "Bugün başka indirme yok", "لا مزيد من التنزيلات اليوم" },
+    { "More", "Mais", "Daha fazla", "المزيد" },
     { "Nothing found", "Nada encontrado", "Hiçbir şey bulunamadı", "لم يُعثر على شيء" },
     { "Search online", "Buscar online", "Çevrimiçi ara", "بحث عبر الإنترنت" },
     { "Sleep timer", "Timer", "Uyku zamanlayıcısı", "مؤقت النوم" },

@@ -354,11 +354,19 @@ private:
         });
     }
     void openTracks() {
-        auto a = player.audioTracks(), s = player.subtitleTracks(); int as = player.audioTrack(), ss = online.file ? -2 : player.subtitleTrack(); int was = tracks ? list.at : -1; list = {}; ids.clear();
+        auto a = player.audioTracks(), s = player.subtitleTracks(); int as = player.audioTrack(), ss = online.file ? -2 : player.subtitleTrack(); int was = tracks ? list.at : -1; if (!tracks) allOf[0] = allOf[1] = false; list = {}; ids.clear();
         auto add = [&](std::string t, bool head, bool on, int kind, int id) { list.lines.push_back({ std::move(t), head, on }); ids.push_back({ kind, id }); };
         auto name = [&](const Track& t, int n) { std::string l = languageName(t.lang); if (l.empty()) l = L5("Spoor ", "Track ", "Spur ", "Piste ", "Pista ") + std::to_string(n); return t.name.empty() || t.name == l ? l : l + " · " + t.name; };
-        add(L5("Geluid", "Sound", "Ton", "Son", "Sonido"), true, false, 0, 0); int n = 1; for (auto& t : a) add(name(t, n++), false, t.index == as, 1, t.index);
-        add(L5("Ondertitels", "Subtitles", "Untertitel", "Sous-titres", "Subtítulos"), true, false, 0, 0); add(L5("Uit", "Off", "Aus", "Désactivés", "No"), false, ss == -1, 2, -1); n = 1; for (auto& t : s) add(name(t, n++), false, t.index == ss, 2, t.index);
+        add(L5("Geluid", "Sound", "Ton", "Son", "Sonido"), true, false, 0, 0); 
+        // files with dozens of languages: the ones for you first, the rest behind "More"
+        auto tracksOf = [&](const std::vector<Track>& l, int now, const std::string& own, int kind) {
+            std::vector<std::pair<std::string, std::string>> x; int chosen = -1; for (auto& t : l) { if (t.index == now) chosen = (int)x.size(); x.push_back({ t.lang, t.name }); }
+            auto order = trackOrder(x, chosen, own, lang); bool all = allOf[kind - 1] || order.size() <= 6; int shown = all ? (int)order.size() : 4;
+            for (int i = 0; i < shown; i++) add(name(l[order[i]], order[i] + 1), false, l[order[i]].index == now, kind, l[order[i]].index);
+            if (!all) add(L5("Meer", "More", "Mehr", "Plus", "Más") + " (" + std::to_string(order.size() - shown) + ")", false, false, 8, kind);
+        };
+        tracksOf(a, as, wish.audio.empty() ? lang : wish.audio, 1);
+        add(L5("Ondertitels", "Subtitles", "Untertitel", "Sous-titres", "Subtítulos"), true, false, 0, 0); add(L5("Uit", "Off", "Aus", "Désactivés", "No"), false, ss == -1, 2, -1); tracksOf(s, ss, prefs.subtitleLang(lang), 2);
         if (!play.live && !osKey.empty()) {
             std::string l = languageName(prefs.subtitleLang(lang)); add("Online · " + l, true, false, 0, 0);
             for (int i = 0; i < (int)online.list.size(); i++) add(online.list[i].name.empty() ? l + " " + std::to_string(i + 1) : online.list[i].name, false, online.file == online.list[i].file, 4, i);
@@ -376,6 +384,7 @@ private:
     void pick() {
         auto [kind, id] = ids[list.at]; auto langOf = [&](const std::vector<Track>& l, int i) { for (auto& t : l) if (t.index == i) return t.lang; return std::string(); };
         if (kind == 7) { sleepIn(id); openTracks(); return; }
+        if (kind == 8) { allOf[id - 1] = true; openTracks(); return; }
         if (kind == 3) { search(true); openTracks(); return; }
         if (kind == 4) { wish.subtitle.clear(); take(id); return; }
         if (kind == 1) { wish.audio = langOf(player.audioTracks(), id); player.chooseAudio(id); } else if (kind == 2) { online.file = 0; online.cues.clear(); wish.subtitle = id < 0 ? "off" : langOf(player.subtitleTracks(), id); player.chooseSubtitle(id); } else return;
@@ -388,7 +397,7 @@ private:
     Prefs& prefs; Later& later; Worker& web; int turn = 0, told = -1; double lastPos = 0, lastDur = 0; Uint32 onlineAt = 0, sleepAt = 0; bool askedOnline = true; double shift = 0;
     App& app; Pictures& pictures; bool blueFirst; Player player; Layer bar, busy, menu, sub; Player::Wish wish; Play play; std::string lang;
     std::shared_ptr<Picture> picture; std::vector<std::shared_ptr<SubtitleImage>> shownImages; OsdMenu list; std::vector<std::pair<int, int>> ids;
-    bool playing = false, changed = false, tracks = false, failed = false; double jump = -1; int presses = 0; Uint32 jumpAt = 0, barUntil = 0, saved = 0, begun = 0, tick = 0, lastPlaying = 0;
+    bool playing = false, changed = false, tracks = false, failed = false, allOf[2] = {}; double jump = -1; int presses = 0; Uint32 jumpAt = 0, barUntil = 0, saved = 0, begun = 0, tick = 0, lastPlaying = 0;
 };
 
 #ifdef NATIVE_APP
