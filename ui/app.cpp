@@ -464,7 +464,7 @@ void App::drawDetails(Canvas& c) {
         int n = (int)std::min<size_t>(show ? 5 : 8, d->cast.size()); float pw = show ? 126 : 150, ph = show ? 168 : 206, step = show ? 143 : 206, cx = show ? 1130 : LEFT, cy = show ? 128 : 758;
         if (!show) c.text(cx, 736, t("cast"), 24, Fonts::ExtraBold, rgb(0xFFB27A));
         for (int i = 0; i < n; i++) {
-            auto& p = d->cast[i]; Rect b{ cx + (float)i * step, cy, pw, ph }; hit(b, HCast, i); bool f = onCast && i == castAt && !onEpisodes && !onSeasons; if (f) c.shadow(b, 18, 24, rgb(0xE8772E, .5f)); c.box(b, 18, rgb(0x3A2A20), rgb(0x15110F)); auto im = svc.image && !p.photo.empty() ? svc.image(p.photo) : nullptr;
+            auto& p = d->cast[i]; Rect b{ cx + (float)i * step, cy, pw, ph }; hit(b, HCast, i); bool f = onCast && i == castAt && !onEpisodes && !onSeasons && !onRail; if (f) c.shadow(b, 18, 24, rgb(0xE8772E, .5f)); c.box(b, 18, rgb(0x3A2A20), rgb(0x15110F)); auto im = svc.image && !p.photo.empty() ? svc.image(p.photo) : nullptr;
             if (im) c.image(*im, b, 18, true); else { std::string a; for (size_t k = 0; k < p.name.size(); k++) if ((!k || p.name[k - 1] == ' ') && std::isupper((unsigned char)p.name[k]) && a.size() < 2) a += p.name[k]; c.text(b.x + pw / 2 - c.measure(a, 40, Fonts::ExtraBold) / 2, b.y + ph / 2 + 14, a, 40, Fonts::ExtraBold, rgb(0xFFB27A, .75f)); }
             if (f) c.border({ b.x - 4, b.y - 4, b.w + 8, b.h + 8 }, 21, 4, ACCENT);
             c.text(b.x, b.y + ph + 28, p.name, show ? 17 : 20, Fonts::SemiBold, WHITE, step - 10); c.text(b.x, b.y + ph + 53, p.role, show ? 15 : 17, Fonts::Regular, SOFT, step - 10);
@@ -475,7 +475,7 @@ void App::drawDetails(Canvas& c) {
     if (show) { auto& e = lib.series[cur.series].episodes; if (episode < (int)e.size()) { id = e[episode].id; char b[32]; std::snprintf(b, sizeof b, ": S%02dE%02d", e[episode].season, e[episode].number); what = b; } } else id = lib.movies[cur.movie].id;
     float bx = x; auto all = buttons();
     for (int i = 0; i < (int)all.size(); i++) {
-        auto& b = all[i]; std::string name = b.second + (b.first ? "" : what); bool f = button == i && !onEpisodes && !onCast && !onSeasons; float extra = b.first == 0 ? 36 : b.first == 2 ? 40 : 0, w = c.measure(name, 24, Fonts::SemiBold) + 60 + extra; Rect r{ bx, y, w, 64 }; hit(r, HButton, i);
+        auto& b = all[i]; std::string name = b.second + (b.first ? "" : what); bool f = button == i && !onEpisodes && !onCast && !onSeasons && !onRail; float extra = b.first == 0 ? 36 : b.first == 2 ? 40 : 0, w = c.measure(name, 24, Fonts::SemiBold) + 60 + extra; Rect r{ bx, y, w, 64 }; hit(r, HButton, i);
         if (f) c.shadow(r, 32, 26, rgb(0xE8772E, .45f)); c.box(r, 32, f ? ACCENT : rgb(0xFFFFFF, .09f)); float tx = r.x + 30; if (b.first == 0) c.triangle(tx, y + 20, tx, y + 44, tx + 20, y + 32, f ? DARK : WHITE); if (b.first == 2) heart(c, tx + 13, y + 33, 1, f ? DARK : heartOn(cur) ? ACCENT : WHITE);
         c.text(tx + extra, y + 41, name, 24, Fonts::SemiBold, f ? DARK : WHITE); bx += w + 14;
     }
@@ -485,7 +485,7 @@ void App::drawDetails(Canvas& c) {
     drawSeasons(c);
     auto poster = svc.image && !s.poster.empty() ? svc.image(s.poster) : nullptr;
     for (int i = first; i < std::min((int)s.episodes.size(), first + EPISODES + 1); i++) {
-        auto& e = s.episodes[i]; Rect r{ LEFT + (i - first) * 326.f, 650, 300, 169 }; hit(r, HEpisode, i); bool f = onEpisodes && i == episode;
+        auto& e = s.episodes[i]; Rect r{ LEFT + (i - first) * 326.f, 650, 300, 169 }; hit(r, HEpisode, i); bool f = onEpisodes && i == episode && !onRail;
         if (f) c.shadow(r, 16, 26, rgb(0xE8772E, .5f)); c.box(r, 16, rgb(0x3A2A22), rgb(0x1A1412)); auto own = svc.image && !e.still.empty() ? svc.image(e.still) : nullptr; if (auto img = own ? own : poster) { c.image(*img, r, 16, true); c.box(r, 16, rgb(0, own ? .2f : .35f)); }
         c.text(r.x + 18, r.y + 46, "E" + std::to_string(e.number), 32, Fonts::ExtraBold, WHITE);
         if (history.seen(e.id)) { c.box({ r.x + 252, r.y + 14, 34, 34 }, 17, ACCENT); c.line(r.x + 261, r.y + 32, r.x + 267, r.y + 38, 4, DARK); c.line(r.x + 267, r.y + 38, r.x + 278, r.y + 25, 4, DARK); }

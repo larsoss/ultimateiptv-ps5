@@ -45,7 +45,7 @@ bool App::keyRail(Key k) {
         return true;
     }
     if (k != Key::Left) return false;
-    bool edge = scr == Live ? !picking && !onGroups && (groups.empty() || chan % 6 == 0) : (scr == Movies || scr == Shows) ? rows.empty() || rows[row].focus == 0 : scr == Search ? !onFound && keyAt % 6 == 0 : scr == Details ? onSeasons ? lib.series[cur.series].episodes[episode].season == seasons().front() : !onEpisodes && !onCast && button == 0 : scr == People ? roles.empty() || roles[rolesRow].focus == 0 : false;
+    bool edge = scr == Live ? !picking && !onGroups && (groups.empty() || chan % 6 == 0) : (scr == Movies || scr == Shows) ? rows.empty() || rows[row].focus == 0 : scr == Search ? !onFound && keyAt % 6 == 0 : scr == Details ? onSeasons ? lib.series[cur.series].episodes[episode].season == seasons().front() : onEpisodes ? episode == 0 || lib.series[cur.series].episodes[episode - 1].season != lib.series[cur.series].episodes[episode].season : onCast ? cur.movie >= 0 && castAt == 0 : button == 0 : scr == People ? roles.empty() || roles[rolesRow].focus == 0 : false;
     if (!edge) return false;
     onRail = true; railMouse = false; railAt = scr == Search ? 0 : scr == Live ? 3 : scr == Shows || (scr == Details && back == Shows) ? 2 : 1; return true;
 }
@@ -76,7 +76,7 @@ void App::drawSeasons(Canvas& c) {
     const float RIGHT = 1880; int first = 0; auto end = [&](int from) { float x = LEFT; for (int i = from; i <= std::min(at + 1, (int)l.size() - 1); i++) x += w[i] + 12; return x; }; while (first < at && end(first) > RIGHT) first++;
     float x = LEFT;
     for (int i = first; i < (int)l.size() && x + w[i] <= RIGHT; i++) {
-        Rect r{ x, 582, w[i], 46 }; hit(r, HSeason, l[i]); bool on = i == at, f = on && onSeasons;
+        Rect r{ x, 582, w[i], 46 }; hit(r, HSeason, l[i]); bool on = i == at, f = on && onSeasons && !onRail;
         if (f) c.shadow(r, 23, 22, rgb(0xE8772E, .45f)); c.box(r, 23, f ? ACCENT : rgb(0xFFFFFF, on ? .22f : .08f)); if (on && !f) c.border(r, 23, 2, ACCENT);
         c.text(x + 22, 612, name(l[i]), 22, Fonts::SemiBold, f ? DARK : on ? WHITE : SOFT); x += w[i] + 12;
     }

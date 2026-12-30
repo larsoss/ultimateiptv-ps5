@@ -8,7 +8,7 @@ namespace ui4 {
 struct Osd {
     std::string title, sub, clock, message, tracks, lang = "en";
     std::shared_ptr<Image> logo;
-    double pos = 0, dur = 0; bool live = false, paused = false, busy = false; float on = -1;             // on: how far the programme is
+    double pos = 0, dur = 0; bool live = false, paused = false, busy = false; bool onTracks = false; float on = -1;             // on: how far the programme is
     int spin = 0;                                                               // 0..11, for the circle
 };
 struct OsdMenu { struct Line { std::string text; bool head = false, on = false; }; std::vector<Line> lines; int at = 0, first = 0; static constexpr int SHOWN = 13; void show() { int n = (int)lines.size(); first = std::max(0, std::min(std::max(at - SHOWN + 1, std::min(first, at)), n - SHOWN)); } };

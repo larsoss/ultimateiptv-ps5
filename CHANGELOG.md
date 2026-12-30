@@ -5,6 +5,10 @@
 - Series: choose a season. A row with all seasons above the episodes; L1 and R1 also go to the previous and next season. The app starts at the
   first episode of the season you have not seen.
 - Episodes show their own name, without the name of the series before it.
+- Subtitles in your language come on with every movie and episode again, when that is your setting. Switching them off counts for what you are
+  watching now; it was remembered for the whole series. What you choose while watching also stays after a lost connection.
+- While watching, up goes to "Sound and subtitles" (on a channel: right). It could only be reached with the pointer or the options button.
+- From the first episode of a season, left goes to the menu bar.
 - Movies and episodes with many languages: in "Sound and subtitles" yours come first and the rest is behind "More", so the subtitles are in view
   at once. A bar at the side shows when a list goes on.
 

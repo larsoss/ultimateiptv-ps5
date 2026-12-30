@@ -88,7 +88,7 @@ struct Player::Session {
     Queue video, audio; std::deque<Sample> pcm; double pcmLeft = 0; std::deque<std::shared_ptr<Picture>> pics; std::vector<std::shared_ptr<Picture>> pool;
     bool still = true; double lastRead = NONE, need = 0.8, lastShown = 0, waitSince = 0;
     double clockAt = NONE, clockTime = 0;                           // position clockAt was heard at clockTime
-    int vs = -1, as = -1, ss = -1, wantA = -2, wantS = -2; std::vector<Track> at, sbt; std::deque<Cue2> cues; std::string what; long shown = 0, dropped = 0; bool hadPicture = false;
+    int vs = -1, as = -1, ss = -1, wantA = -2, wantS = -2, pickA = -2, pickS = -2; std::vector<Track> at, sbt; std::deque<Cue2> cues; std::string what; long shown = 0, dropped = 0; bool hadPicture = false;
 
     double clock() const {                                          // m held
         if (clockAt == NONE) return target;
@@ -292,7 +292,7 @@ struct Player::Session {
             Track k{ (int)i, shortLang(tag(t->metadata, "language")), tag(t->metadata, "title") }; if (t->disposition & AV_DISPOSITION_FORCED) k.name += k.name.empty() ? "forced" : " (forced)";
             if (type == AVMEDIA_TYPE_AUDIO) { if (t->codecpar->ch_layout.nb_channels > 2) k.name += (k.name.empty() ? "" : " · ") + std::to_string(t->codecpar->ch_layout.nb_channels - 1) + ".1"; A.push_back(k); } else S.push_back(k);
         }
-        { std::lock_guard l(m); a = wantA; s = wantS; }
+        { std::lock_guard l(m); a = wantA != -2 ? wantA : pickA; s = wantS != -2 ? wantS : pickS; }      // chosen while watching: also after a lost connection
         auto among = [](const std::vector<Track>& l, int i) { return std::any_of(l.begin(), l.end(), [&](auto& t) { return t.index == i; }); };
         if (!among(A, a)) {
             a = -1; if (!wish.audio.empty()) for (auto& t : A) if (t.lang == wish.audio) { a = t.index; break; }
@@ -303,6 +303,7 @@ struct Player::Session {
         if (s == -2 || (s >= 0 && !among(S, s))) {
             s = -1; std::string l = wish.subtitle.empty() ? (audioOwn || live ? "off" : ownLang) : wish.subtitle;
             if (l != "off") for (auto& t : S) if (t.lang == l && lower(t.name).find("forced") == std::string::npos) { s = t.index; break; }
+            log("subtitles: " + (l == "off" ? "off" + std::string(audioOwn ? ", sound is in your language" : "") : s >= 0 ? "track " + std::to_string(s) : "none in your language"));
         }
         if (v >= 0 && !openDecoder(vd, ic->streams[v], 6)) { log("no decoder for the picture"); v = -1; }
         if (a >= 0 && !openDecoder(ad, ic->streams[a], 1)) { log("no decoder for the sound"); a = -1; }
@@ -417,8 +418,8 @@ void Player::close() { if (!now) return; now->stop = true; { std::lock_guard l(n
 void Player::volume(float v) { sound->level = v; }
 void Player::pause(bool on) { if (!now) return; std::lock_guard l(now->m); if (on == now->paused) return; double c = now->clock(); now->paused = on; if (now->clockAt != NONE) now->setClock(c); }
 void Player::seek(double t) { if (!now) return; std::lock_guard l(now->m); if (now->live) return; if (now->dur > 0) t = std::min(t, now->dur - 2); now->seekTo = std::max(0.0, t); if (now->st == Ended) now->st = Buffering; now->cv.notify_all(); }
-void Player::chooseAudio(int i) { if (!now) return; std::lock_guard l(now->m); now->wantA = i; now->cv.notify_all(); }
-void Player::chooseSubtitle(int i) { if (!now) return; std::lock_guard l(now->m); now->wantS = i; now->cv.notify_all(); }
+void Player::chooseAudio(int i) { if (!now) return; std::lock_guard l(now->m); now->wantA = now->pickA = i; now->cv.notify_all(); }
+void Player::chooseSubtitle(int i) { if (!now) return; std::lock_guard l(now->m); now->wantS = now->pickS = i; now->cv.notify_all(); }
 std::shared_ptr<Picture> Player::next() {
     if (!now) return nullptr;
     auto& s = *now; std::lock_guard l(s.m); s.tryStart();

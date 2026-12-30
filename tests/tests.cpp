@@ -139,7 +139,7 @@ int main() {
         b.setLibrary(parseM3u(l)); auto B = [&](std::initializer_list<Key> ks) { for (Key k : ks) b.key(k); }; Fonts fn; fn.load("assets/fonts"); Canvas cv(1920, 1080, fn);
         b.history.setPosition("http://s/2-1.mp4", 2690, 2700, 9); b.history.setSeen("http://s/2-1.mp4", 9);
         B({ Key::Right, Key::Ok, Key::Ok }); CHECK(b.screen() == App::Details); B({ Key::Down, Key::Left, Key::Right, Key::Down, Key::Ok }); CHECK(played.rfind("S", 0) == 0);
-        B({ Key::Up }); for (int i = 0; i < 20; i++) b.key(Key::PageUp); B({ Key::Down, Key::Ok }); CHECK(played == "S1 E1 · Deel 1"); B({ Key::Up, Key::Right, Key::Down, Key::Ok }); CHECK(played == "S2 E2 · Deel 2");       // the first one not seen
+        B({ Key::Up }); for (int i = 0; i < 20; i++) b.key(Key::PageUp); B({ Key::Down, Key::Ok }); CHECK(played == "S1 E1 · Deel 1"); B({ Key::Up, Key::Right, Key::Down, Key::Ok }); CHECK(played == "S2 E2 · Deel 2"); b.history.setSeen("http://s/2-2.mp4", 9); B({ Key::Left }); played = ""; B({ Key::Left }); B({ Key::Right, Key::Ok }); CHECK(played == "S2 E1 · Deel 1");       // the first one not seen
         for (int i = 0; i < 20; i++) b.key(Key::PageDown); b.key(Key::Ok); CHECK(played == "S13 E1 · Deel 1"); b.draw(cv); b.click(210, 600); b.draw(cv); B({ Key::Down, Key::Ok }); CHECK(played.rfind("S", 0) == 0 && played != "S13 E1 · Deel 1");
         B({ Key::Up, Key::Up, Key::Ok }); CHECK(played.rfind("S", 0) == 0); B({ Key::Back }); CHECK(b.screen() == App::Shows);
     }

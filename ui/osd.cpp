@@ -52,7 +52,7 @@ void drawBar(Canvas& c, const Osd& o) {
     c.text(x, y, o.title, 46, Fonts::ExtraBold, WHITE, 960); if (!o.sub.empty()) c.text(x, y + 42, o.sub, 25, Fonts::Regular, SOFT, 960);
     c.text(1830 - c.measure(o.clock, 34, Fonts::SemiBold), y - 4, o.clock, 34, Fonts::SemiBold, WHITE);
     if (o.live) { float w = c.measure("LIVE", 22, Fonts::ExtraBold) + 54; Rect r{ 1830 - w, y + 18, w, 38 }; c.box(r, 19, ACCENT); c.box({ r.x + 16, r.y + 14, 10, 10 }, 5, DARK); c.text(r.x + 36, r.y + 27, "LIVE", 22, Fonts::ExtraBold, DARK); }
-    if (!o.tracks.empty()) { Rect r{ 1280, y - 42, 380, 56 }; c.box(r, 28, rgb(0xFFFFFF, .14f)); float w = c.measure(o.tracks, 23, Fonts::SemiBold); c.text(r.x + r.w / 2 - w / 2, r.y + 36, o.tracks, 23, Fonts::SemiBold, WHITE); }
+    if (!o.tracks.empty()) { Rect r{ 1280, y - 42, 380, 56 }; if (o.onTracks) c.shadow(r, 28, 24, rgb(0xE8772E, .5f)); c.box(r, 28, o.onTracks ? ACCENT : rgb(0xFFFFFF, .14f)); float w = c.measure(o.tracks, 23, Fonts::SemiBold); c.text(r.x + r.w / 2 - w / 2, r.y + 36, o.tracks, 23, Fonts::SemiBold, o.onTracks ? DARK : WHITE); }
     if (o.dur <= 0 && o.on >= 0) { c.box({ x, y + 74, 760, 8 }, 4, rgb(0xFFFFFF, .25f)); c.box({ x, y + 74, 760 * std::min(1.f, o.on), 8 }, 4, ACCENT); }
     if (o.dur <= 0) return;
     float f = (float)std::clamp(o.pos / o.dur, 0.0, 1.0); Rect t{ 250, 218, 1420, 12 };

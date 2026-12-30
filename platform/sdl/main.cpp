@@ -234,7 +234,8 @@ public:
     void start(const Play& p, const std::string& language, bool same = false) {
         shift = 0;
         tell(Trakt::Stop); if (!same) wish = { prefs.audio, prefs.automatic ? "" : "off" };
-        if (auto* c = choices.find(trackKey(p))) { if (!c->audio.empty()) wish.audio = c->audio; if (!c->subtitle.empty()) wish.subtitle = c->subtitle; }
+        if (auto* c = choices.find(trackKey(p))) { if (!c->audio.empty()) wish.audio = c->audio; if (!c->subtitle.empty() && c->subtitle != "off") wish.subtitle = c->subtitle; }      // off is for this time; the setting decides the next
+        onTracks = false;
         online = {}; onlineAt = SDL_GetTicks() + 2500; askedOnline = false; turn++; told = -1; lastPos = p.from; lastDur = 0;
         lang = language; play = p; playing = true; picture = nullptr; changed = true; tracks = false; failed = false; jump = -1; saved = SDL_GetTicks(); barUntil = SDL_GetTicks() + 5000; begun = SDL_GetTicks();
         LOG("play %s%s", p.live ? "channel" : "title", p.from > 0 ? ", continued" : ""); if (p.live && p.archive.empty() && prefs.last != p.url) { prefs.last = p.url; prefs.save(); } std::string url = p.archive.empty() ? p.url : archiveUrl(p.archive, p.program, 0); player.open(url, p.archive.empty() ? p.from : 0, p.live, wish, prefs.subtitleLang(language));
@@ -251,6 +252,11 @@ public:
             if (k == Key::Ok) pick();
             return;
         }
+        if (!shown && player.state() != Player::Paused) onTracks = false;
+        if (onTracks) {                                                                                                 // on the button "Sound and subtitles"
+            if (k == Key::Ok) { onTracks = false; openTracks(); return; }
+            onTracks = false; barUntil = now + 5000; if (k == Key::Back || k == Key::Down || (play.live && k == Key::Left)) return;
+        } else if (!failed && k == (play.live ? Key::Right : Key::Up)) { onTracks = true; barUntil = now + 5000; return; }
         if (k == Key::Back) { stop(); return; }
         if (failed) { if (k == Key::Ok) { Play p = play; p.from = p.live ? 0 : app.history.resumeAt(p.id); start(p, lang, true); return; } if (!play.live) return; }
         if (k == Key::Categories || k == Key::Settings) { openTracks(); return; }
@@ -308,8 +314,9 @@ public:
         int asleep = sleepAt ? (int)(sleepAt - now) / 1000 : 9999;
         if (failed) { int h = player.httpStatus(); o.message = nl ? (play.live ? "Deze zender doet het nu niet" : "Afspelen lukt nu niet") : (play.live ? "This channel does not work right now" : "This does not play right now"); if (h) o.message += " (" + std::to_string(h) + ")"; }
         else if (asleep < 60) o.message = L5("Slaaptimer: nog ", "Sleep timer: ", "Einschlafen in ", "Veille dans ", "Se apaga en ") + std::to_string(asleep) + " s" + L5(". Druk op een knop om door te kijken", ". Press a button to keep watching", ". Taste drücken, um weiterzusehen", ". Appuie sur un bouton pour continuer", ". Pulsa un botón para seguir");
-        bool showBar = (Sint32)(barUntil - now) > 0 || o.paused || jump >= 0 || failed || !picture;
-        if (showBar) changed |= bar.update(o.title + "|" + o.sub + "|" + o.clock + "|" + timeText(o.pos) + "|" + timeText(o.dur) + (o.paused ? "p" : "") + (o.logo ? "l" : "") + std::to_string((int)(o.on * 200)), [&](Canvas& v) { drawBar(v, o); }); else changed |= bar.hide();
+        if (onTracks && !tracks && (Sint32)(barUntil - now) <= 0 && !o.paused) onTracks = false;
+        o.onTracks = onTracks; bool showBar = (Sint32)(barUntil - now) > 0 || o.paused || jump >= 0 || failed || !picture;
+        if (showBar) changed |= bar.update(o.title + "|" + o.sub + "|" + o.clock + "|" + timeText(o.pos) + "|" + timeText(o.dur) + (o.paused ? "p" : "") + (o.logo ? "l" : "") + (o.onTracks ? "t" : "") + std::to_string((int)(o.on * 200)), [&](Canvas& v) { drawBar(v, o); }); else changed |= bar.hide();
         if (wait || !o.message.empty()) changed |= busy.update(o.message + std::to_string(wait ? o.spin : -1), [&](Canvas& v) { drawBusy(v, o); }); else changed |= busy.hide();
         if (tracks) { list.show(); std::string k = std::to_string(list.at) + "/" + std::to_string(list.first); for (auto& x : list.lines) k += "|" + x.text + (x.on ? "*" : ""); changed |= menu.update(k, [&](Canvas& v) { drawTracks(v, list); }); } else changed |= menu.hide();
         std::string text = player.subtitleText(); if (online.file) { auto* cue = cueAt(online.cues, (int)(pos * 1000) - online.offset); text = cue ? cue->text : ""; } if (text.empty()) changed |= sub.hide(); else changed |= sub.update(text + (prefs.box ? "#" : "") + std::to_string(prefs.size), [&](Canvas& v) { drawSubtitle(v, text, Prefs::SIZES[prefs.size], prefs.box); });
@@ -388,7 +395,7 @@ private:
         if (kind == 3) { search(true); openTracks(); return; }
         if (kind == 4) { wish.subtitle.clear(); take(id); return; }
         if (kind == 1) { wish.audio = langOf(player.audioTracks(), id); player.chooseAudio(id); } else if (kind == 2) { online.file = 0; online.cues.clear(); wish.subtitle = id < 0 ? "off" : langOf(player.subtitleTracks(), id); player.chooseSubtitle(id); } else return;
-        { auto* c = choices.find(trackKey(play)); Choices::One o = c ? *c : Choices::One(); (kind == 1 ? o.audio : o.subtitle) = kind == 1 ? wish.audio : wish.subtitle; choices.set(trackKey(play), o); }
+        { auto* c = choices.find(trackKey(play)); Choices::One o = c ? *c : Choices::One(); (kind == 1 ? o.audio : o.subtitle) = kind == 1 ? wish.audio : wish.subtitle == "off" ? "" : wish.subtitle; choices.set(trackKey(play), o); }
         for (int i = 0; i < (int)ids.size(); i++) if (ids[i].first == kind || (kind == 2 && ids[i].first == 4)) list.lines[i].on = i == list.at;
     }
     static std::string trackKey(const Play& p) { return p.live ? "c" + p.url : !p.series.empty() ? "s" + p.series : "m" + p.id; }
@@ -397,7 +404,7 @@ private:
     Prefs& prefs; Later& later; Worker& web; int turn = 0, told = -1; double lastPos = 0, lastDur = 0; Uint32 onlineAt = 0, sleepAt = 0; bool askedOnline = true; double shift = 0;
     App& app; Pictures& pictures; bool blueFirst; Player player; Layer bar, busy, menu, sub; Player::Wish wish; Play play; std::string lang;
     std::shared_ptr<Picture> picture; std::vector<std::shared_ptr<SubtitleImage>> shownImages; OsdMenu list; std::vector<std::pair<int, int>> ids;
-    bool playing = false, changed = false, tracks = false, failed = false, allOf[2] = {}; double jump = -1; int presses = 0; Uint32 jumpAt = 0, barUntil = 0, saved = 0, begun = 0, tick = 0, lastPlaying = 0;
+    bool playing = false, changed = false, tracks = false, failed = false, onTracks = false, allOf[2] = {}; double jump = -1; int presses = 0; Uint32 jumpAt = 0, barUntil = 0, saved = 0, begun = 0, tick = 0, lastPlaying = 0;
 };
 
 #ifdef NATIVE_APP
