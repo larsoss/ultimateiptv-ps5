@@ -44,7 +44,7 @@ By hand, with a loader for apps such as ShadowMountPlus: download `PPSA98686.zip
 
 ## Price
 
-Free for 3 days with everything, from the moment your first playlist has loaded. After that 6 months for €3.99, 1 year for €5.99 or €19.99 for life, for one PS5. Nothing renews by itself.
+Free for 3 days with everything, from the moment your first playlist has loaded. After that 6 months for €4.49, 1 year for €6.49 or €20.99 for life, for one PS5. Nothing renews by itself.
 The price is for the ready-made app and the licence service; the code stays free software (see Licence).
 
 ## Buttons
