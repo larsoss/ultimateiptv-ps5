@@ -1,5 +1,9 @@
 # Changelog
 
+## Pictures — 31 December 2026
+
+- README: new pictures, with open movies of the Blender Foundation (CC BY) and invented channels. The app itself did not change.
+
 ## 0.6.12 (test build)
 
 - Series: choose a season. A row with all seasons above the episodes; L1 and R1 also go to the previous and next season. The app starts at the

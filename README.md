@@ -13,8 +13,12 @@ Also in the [ProsperoStore](https://prosperostore.net/app/PPSA98686/). Only for 
 > on many streams.
 
 ![Main menu](docs/menu.png)
+![Movies](docs/movies.png)
 ![Live TV](docs/live.png)
 ![TV guide](docs/guide.png)
+
+The screens show an example list; the channels do not exist. Images: Blender Foundation / Blender Studio, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0) and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0), resized
+([Sprite Fright](https://studio.blender.org/projects/sprite-fright/), [Sintel](https://durian.blender.org/), [Charge](https://studio.blender.org/projects/charge/), [Big Buck Bunny](https://peach.blender.org/), Cosmos Laundromat, Spring, Tears of Steel, The Daily Dweebs).
 
 ## Why Ultimate IPTV
 
