@@ -36,6 +36,7 @@ std::string App::t(const char* k) const { auto l = TEXTS.find(lang); return (l =
 void App::setLanguage(const std::string& c) { if (rtl() != (c == "ar")) behindKey.clear(); lang = c; }
 void App::setLibrary(Library l) { lib = std::move(l); index(); pickGroup(0); }
 void App::index() {
+    liveAt++;
     groups.clear(); std::vector<int> fav; for (int i = 0; i < (int)lib.live.size(); i++) if (liked.count(lib.live[i].url) && !liveFilter.locked(lib.live[i].group)) fav.push_back(i);
     if (!fav.empty()) groups.push_back("\x01"); for (auto& g : lib.liveGroups()) if (liveFilter.keep(g)) groups.push_back(g);
     inGroup.assign(groups.size(), {}); std::unordered_map<std::string, int> at; for (int i = 0; i < (int)groups.size(); i++) at[groups[i]] = i;
@@ -144,10 +145,18 @@ bool App::zap(int step, Play& out) {
     if (scr != Live || groups.empty() || inGroup[group].empty()) return false;
     int n = (int)inGroup[group].size(); chan = ((chan + step) % n + n) % n; chanRow = std::clamp(chanRow, chan / COLS - ROWS + 1, chan / COLS); out = livePlay(); return true;
 }
-bool App::nextEpisode(Play& out) {
-    if (scr != Details || cur.series < 0 || episode + 1 >= (int)lib.series[cur.series].episodes.size()) return false;
-    episode++; out = episodePlay(false); return true;
+bool App::nextEpisode(Play& out) { return stepEpisode(1, out); }
+bool App::stepEpisode(int step, Play& out) {
+    if (scr != Details || cur.series < 0 || episode + step < 0 || episode + step >= (int)lib.series[cur.series].episodes.size()) return false;
+    episode += step; out = episodePlay(false); return true;
 }
+bool App::openTitle(bool series, int i, bool start, int season, int number, Play& out) {
+    Tile x; (series ? x.series : x.movie) = i; if (scr == Options) scr = beforeOptions; reviewsOpen = pinOpen = false; openDetails(x, scr == Details ? back : scr);
+    if (!series) { auto& m = lib.movies[i]; out = { m.id, m.title, m.url, start ? 0 : history.resumeAt(m.id), false, m.year ? std::to_string(m.year) : "", "", m.title, "", m.year, -1, 0, "", {} }; return true; }
+    auto& e = lib.series[i].episodes; if (season >= 0 || number > 0) { int at = -1; for (int k = 0; k < (int)e.size() && at < 0; k++) if ((season < 0 || e[k].season == season) && (number <= 0 || e[k].number == number) && (season >= 0 || e[k].season > 0)) at = k; if (at < 0) return false; episode = at; }
+    if (episode >= (int)e.size()) return false; out = episodePlay(start); return true;
+}
+std::vector<int> App::channels() const { std::vector<int> l; for (int i = 0; i < (int)lib.live.size(); i++) if (liveFilter.keep(lib.live[i].group)) l.push_back(i); return l; }
 
 void App::openOptions() { if (scr != Options) beforeOptions = scr; scr = Options; section = line = 0; onLines = false; }
 void App::keyOptions(Key k) {
@@ -509,7 +518,7 @@ void App::draw(Canvas& c) {
 static void optionIcon(Canvas& c, int which, float x, float y, Color k) {                     // 36x36
     auto L = [&](float a, float b, float d, float e) { c.line(x + a * 1.5f, y + b * 1.5f, x + d * 1.5f, y + e * 1.5f, 2.8f, k); }; auto B = [&](float a, float b, float w, float h, float r) { c.border({ x + a * 1.5f - 1.4f, y + b * 1.5f - 1.4f, w * 1.5f + 2.8f, h * 1.5f + 2.8f }, r * 1.5f, 2.8f, k); };
     if (which == 0) { B(3, 5, 18, 12, 2); L(8, 21, 16, 21); L(12, 17, 12, 21); } else if (which == 1) { B(3, 3, 18, 18, 9); L(12, 7, 12, 12); L(12, 12, 15, 14); } else if (which == 2) { B(3, 5, 18, 14, 2); L(7, 14, 11, 14); L(13, 14, 17, 14); L(7, 10, 17, 10); }
-    else if (which == 3) { B(3, 3, 18, 18, 9); L(8, 12, 11, 15); L(11, 15, 16, 9); } else if (which == 5) { B(5, 11, 14, 10, 2); L(8, 11, 8, 7); L(16, 11, 16, 7); L(8, 7, 10, 4); L(10, 4, 14, 4); L(14, 4, 16, 7); } else { B(3, 3, 18, 18, 9); L(12, 11, 12, 17); L(12, 7.4f, 12, 7.6f); }
+    else if (which == 3) { B(3, 3, 18, 18, 9); L(8, 12, 11, 15); L(11, 15, 16, 9); } else if (which == 5) { B(5, 11, 14, 10, 2); L(8, 11, 8, 7); L(16, 11, 16, 7); L(8, 7, 10, 4); L(10, 4, 14, 4); L(14, 4, 16, 7); } else if (which == 6) { L(2.5f, 11.5f, 12, 3); L(12, 3, 21.5f, 11.5f); L(5, 10, 5, 20.5f); L(19, 10, 19, 20.5f); L(5, 20.5f, 19, 20.5f); L(10, 20.5f, 10, 14.5f); L(14, 20.5f, 14, 14.5f); L(10, 14.5f, 14, 14.5f); } else { B(3, 3, 18, 18, 9); L(12, 11, 12, 17); L(12, 7.4f, 12, 7.6f); }
 }
 void App::drawQr(Canvas& c, const std::string& text, float x, float y, float size) {
     auto q = qrcodegen::QrCode::encodeText(text.c_str(), qrcodegen::QrCode::Ecc::MEDIUM); int n = q.getSize(); float k = std::floor(size / (float)(n + 4)), side = k * (float)(n + 4); Rect b{ x + (size - side) / 2, y + (size - side) / 2, side, side }; c.asIs(&b); c.box(b, 16, rgb(0xFFFFFF));

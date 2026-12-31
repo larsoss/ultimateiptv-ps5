@@ -35,5 +35,6 @@ void drawBar(Canvas& c, const Osd& o);              // 1920x300
 void drawPointer(Canvas& c);                        // 60x60, the tip at 6,6
 void drawBusy(Canvas& c, const Osd& o);             // 900x260: circle and message
 void drawTracks(Canvas& c, const OsdMenu& m);       // 640x900
+void drawToast(Canvas& c, const std::string& text); // 700x260: a small message, at the top right
 void drawSubtitle(Canvas& c, const std::string& text, int size = 46, bool box = false);       // 1920x340
 }

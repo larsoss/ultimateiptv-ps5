@@ -60,6 +60,32 @@ bool dechunk(const std::string& in, std::string& out) {
         if (i > in.size()) return false;
     }
 }
+/** Reads a whole answer. data: the body; false: a.error says why not. A redirect has no body. */
+bool readAnswer(int fd, size_t maxBytes, int timeout, const std::atomic<bool>* stop, HttpAnswer& a, std::string& body, std::string& top) {
+    std::string data; char buf[65536]; size_t head = std::string::npos, length = std::string::npos; bool chunked = false, closed = false;
+    while (true) {
+        if (head != std::string::npos && length != std::string::npos && data.size() >= head + length) break;
+        int ready = 0;
+        for (int i = 0; i < timeout * 4 && !ready && !(stop && *stop); i++) { pollfd p{ fd, POLLIN, 0 }; ready = ::poll(&p, 1, 250); }
+        ssize_t n = ready > 0 ? ::recv(fd, buf, sizeof buf, 0) : -1;
+        if (n < 0) { a.error = "the server stopped answering"; return false; }
+        if (!n) { closed = true; break; }
+        data.append(buf, (size_t)n);
+        if (data.size() > maxBytes) { a.error = "too large"; return false; }
+        if (head == std::string::npos && (head = data.find("\r\n\r\n")) != std::string::npos) {
+            head += 4; std::string h = data.substr(0, head), len = header(h, "content-length");
+            chunked = lower(header(h, "transfer-encoding")).find("chunked") != std::string::npos;
+            if (!chunked && !len.empty()) length = (size_t)std::strtoull(len.c_str(), nullptr, 10);
+            if (data.size() > 12) a.status = std::atoi(data.c_str() + 9);
+            if (a.status == 204 || a.status == 304 || (a.status >= 300 && a.status < 400)) length = 0;
+        }
+    }
+    if (head == std::string::npos) { a.error = "no answer from the server"; return false; }
+    top = data.substr(0, head); if (a.status >= 300 && a.status < 400) return true;
+    if (chunked) { if (!dechunk(data.substr(head), body)) { a.status = 0; a.error = "the answer was cut off"; } }
+    else { body = data.substr(head); if (closed && length != std::string::npos && body.size() < length) { a.status = 0; a.error = "the answer was cut off"; } }
+    return true;
+}
 }
 HttpAnswer (*secureGet)(const std::string&, size_t, int, const std::atomic<bool>*) = nullptr;
 HttpAnswer httpGet(const std::string& address, size_t maxBytes, int timeout, const std::atomic<bool>* stop) {
@@ -76,37 +102,46 @@ HttpAnswer httpGet(const std::string& address, size_t maxBytes, int timeout, con
         Socket s;
         if (!s.open(host, port, std::min(timeout, 10))) { a.error = "no connection with " + host; return a; }
         if (!Socket::send(s.fd, "GET " + path + " HTTP/1.1\r\nHost: " + where + "\r\nUser-Agent: " + agent + "\r\nAccept: */*\r\nConnection: close\r\n\r\n")) { a.error = "connection lost"; return a; }
-        std::string data; char buf[65536]; size_t head = std::string::npos, length = std::string::npos; bool chunked = false, closed = false;
-        while (true) {
-            if (head != std::string::npos && length != std::string::npos && data.size() >= head + length) break;
-            int ready = 0;
-            for (int i = 0; i < timeout * 4 && !ready && !(stop && *stop); i++) { pollfd p{ s.fd, POLLIN, 0 }; ready = ::poll(&p, 1, 250); }
-            ssize_t n = ready > 0 ? ::recv(s.fd, buf, sizeof buf, 0) : -1;
-            if (n < 0) { a.error = "the server stopped answering"; return a; }
-            if (!n) { closed = true; break; }
-            data.append(buf, (size_t)n);
-            if (data.size() > maxBytes) { a.error = "too large"; return a; }
-            if (head == std::string::npos && (head = data.find("\r\n\r\n")) != std::string::npos) {
-                head += 4; std::string h = data.substr(0, head), len = header(h, "content-length");
-                chunked = lower(header(h, "transfer-encoding")).find("chunked") != std::string::npos;
-                if (!chunked && !len.empty()) length = (size_t)std::strtoull(len.c_str(), nullptr, 10);
-                if (data.size() > 12) a.status = std::atoi(data.c_str() + 9);
-                if (a.status == 204 || a.status == 304 || (a.status >= 300 && a.status < 400)) length = 0;
-            }
-        }
-        if (head == std::string::npos) { a.error = "no answer from the server"; return a; }
+        std::string data, top; if (!readAnswer(s.fd, maxBytes, timeout, stop, a, data, top)) return a;
         if (a.status >= 300 && a.status < 400) {
-            std::string to = header(data.substr(0, head), "location");
+            std::string to = header(top, "location");
             if (to.empty()) { a.error = "redirect without an address"; return a; }
             url = to.find("://") != std::string::npos ? to : to.rfind("//", 0) == 0 ? "http:" + to : "http://" + where + (to[0] == '/' ? to : path.substr(0, path.rfind('/', path.find('?')) + 1) + to);
             continue;
         }
-        if (chunked) { if (!dechunk(data.substr(head), a.body)) { a.status = 0; a.error = "the answer was cut off"; } }
-        else { a.body = data.substr(head); if (closed && length != std::string::npos && a.body.size() < length) { a.status = 0; a.error = "the answer was cut off"; } }
+        a.body = std::move(data);
         if (a.status >= 400) a.error = "the server answered " + std::to_string(a.status);
         return a;
     }
     a.status = 0; a.error = "too many redirects"; return a;
+}
+
+HttpAnswer httpAsk(const Request& q, int timeout, const std::atomic<bool>* stop) {
+    HttpAnswer a; if (lower(q.url.substr(0, 7)) != "http://") { a.error = "not an http address"; return a; }
+    size_t slash = q.url.find('/', 7); std::string where = q.url.substr(7, slash == std::string::npos ? std::string::npos : slash - 7), path = slash == std::string::npos ? "/" : q.url.substr(slash);
+    size_t colon = where.rfind(':'); Socket s;
+    if (!s.open(where.substr(0, colon), colon == std::string::npos ? "80" : where.substr(colon + 1), std::min(timeout, 5))) { a.error = "no connection"; return a; }
+    std::string h = q.method + " " + path + " HTTP/1.1\r\nHost: " + where + "\r\nConnection: close\r\n"; for (auto& x : q.headers) h += x.first + ": " + x.second + "\r\n";
+    if (!Socket::send(s.fd, h + "Content-Length: " + std::to_string(q.body.size()) + "\r\n\r\n" + q.body)) { a.error = "connection lost"; return a; }
+    std::string top; readAnswer(s.fd, 8u << 20, timeout, stop, a, a.body, top); if (a.status >= 300) a.error = "the server answered " + std::to_string(a.status); return a;
+}
+std::vector<std::string> openPorts(const std::vector<std::string>& hosts, int port, int ms, const std::atomic<bool>* stop) {
+    std::vector<std::string> found; const size_t MANY = 40;
+    for (size_t from = 0; from < hosts.size() && !(stop && *stop); from += MANY) {
+        std::vector<pollfd> p; std::vector<size_t> who;
+        for (size_t i = from; i < std::min(hosts.size(), from + MANY); i++) {
+            sockaddr_in a{}; a.sin_family = AF_INET; a.sin_port = htons((uint16_t)port); if (inet_pton(AF_INET, hosts[i].c_str(), &a.sin_addr) != 1) continue;
+            int s = ::socket(AF_INET, SOCK_STREAM, 0); if (s < 0) continue; fcntl(s, F_SETFL, fcntl(s, F_GETFL, 0) | O_NONBLOCK);
+            if (!::connect(s, (sockaddr*)&a, sizeof a)) { found.push_back(hosts[i]); ::close(s); } else if (errno == EINPROGRESS) { p.push_back({ s, POLLOUT, 0 }); who.push_back(i); } else ::close(s);
+        }
+        size_t open = p.size(); timeval t0{}; gettimeofday(&t0, nullptr);
+        while (open && !(stop && *stop)) {
+            timeval t{}; gettimeofday(&t, nullptr); int left = ms - (int)((t.tv_sec - t0.tv_sec) * 1000 + (t.tv_usec - t0.tv_usec) / 1000); if (left <= 0 || ::poll(p.data(), (nfds_t)p.size(), std::min(left, 200)) < 0) break;
+            for (size_t k = 0; k < p.size(); k++) if (p[k].fd >= 0 && p[k].revents) { int err = 0; socklen_t n = sizeof err; if (!getsockopt(p[k].fd, SOL_SOCKET, SO_ERROR, &err, &n) && !err && (p[k].revents & POLLOUT)) found.push_back(hosts[who[k]]); ::close(p[k].fd); p[k].fd = -1; open--; }
+        }
+        for (auto& x : p) if (x.fd >= 0) ::close(x.fd);
+    }
+    return found;
 }
 
 bool HttpServer::start(int port, Handler h) {

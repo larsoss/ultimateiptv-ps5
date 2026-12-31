@@ -67,6 +67,13 @@ public:
     History history;
     bool zap(int step, Play& out);                                               // the next or previous channel of this category
     bool nextEpisode(Play& out);                                                 // after the one that was playing
+    bool stepEpisode(int step, Play& out);
+    /** A title by itself, as Home Assistant asks for it: opens its page, so everything after it works as usual. season -1, number 0: where the
+        person was. False: that episode is not there. */
+    bool openTitle(bool series, int index, bool fromStart, int season, int number, Play& out);
+    std::vector<int> channels() const;                                           // everything the person can see, in the order of the list
+    int liveVersion() const { return liveAt; }                                   // another number: other channels
+    const GroupFilter& shownLive() const { return liveFilter; } const GroupFilter& shownFilms() const { return filmFilter; }
     enum Screen { Menu, Live, Movies, Shows, Details, Options, Search, Guide, People };
     Screen screen() const { return scr; }
     std::string focusedTitle() const;
@@ -107,7 +114,7 @@ private:
     int guideAt = 0, guideFirst = 0; long long guideTime = 0, guideFrom = 0; Screen beforeGuide = Menu; long long clockNow() const { return svc.now ? svc.now() : 0; } long long unixNow() const; const Program* guideProgram() const;
     std::string personName; std::vector<Row> roles; int rolesRow = 0; Tile personOf; Screen personBack = Menu; bool onCast = false; int castAt = 0;
     std::vector<Review> reviews; bool reviewsOpen = false, reviewsBusy = false; int reviewAt = 0; bool pinOpen = false; std::string pinId, pinTitle, pin; int pinAt = 0;
-    Services svc; Library lib; std::string lang = "en";
+    int liveAt = 0; Services svc; Library lib; std::string lang = "en";
     Screen scr = Menu, back = Menu;
     int menuAt = 0; std::string setupAt, setupStatus, note; bool quit = false;
     std::vector<std::string> groups; std::vector<std::vector<int>> inGroup; int group = 0, chan = 0, chanRow = 0; bool onGroups = false, picking = false; int pick = 0;

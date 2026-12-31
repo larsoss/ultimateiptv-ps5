@@ -2,6 +2,7 @@
 #include "core/http.hpp"
 #include "core/json.hpp"
 #include "core/license.hpp"
+#include "core/home.hpp"
 #include "core/text.hpp"
 #include "core/opensubs.hpp"
 #include "core/srt.hpp"
@@ -202,7 +203,8 @@ static std::string page(const std::string& message, bool nl) {
         "<hr><label>" + T("Of Xtream Codes: server", "Or Xtream Codes: server") + "</label><input name=server placeholder=http://… autocapitalize=off autocomplete=off><label>" + T("Gebruikersnaam", "User name") + "</label><input name=user autocapitalize=off autocomplete=off><label>" + T("Wachtwoord", "Password") + "</label><input name=pass type=password autocomplete=off>"
         "<hr><label>" + T("Reserveadressen van je aanbieder (hoeft niet)", "Spare server addresses of your provider (not needed)") + "</label><input name=backup placeholder=http://… autocapitalize=off autocomplete=off>"
         + (*OPENSUBTITLES ? "" : "<hr><label>" + T("Eigen sleutel van OpenSubtitles.com, om online ondertiteling te zoeken (hoeft niet)", "Your own OpenSubtitles.com key, to find subtitles online (not needed)") + "</label><input name=oskey autocapitalize=off autocomplete=off>") +
-        "<hr><label>" + T("Taal op de tv", "Language on the TV") + "</label><select name=lang><option value=nl" + (nl ? " selected" : "") + ">Nederlands<option value=en" + (nl ? "" : " selected") + ">English<option value=de>Deutsch<option value=fr>Français<option value=es>Español</select><button>" + T("Bewaren", "Save") + "</button></form>";
+        "<hr><label>" + T("Taal op de tv", "Language on the TV") + "</label><select name=lang><option value=nl" + (nl ? " selected" : "") + ">Nederlands<option value=en" + (nl ? "" : " selected") + ">English<option value=de>Deutsch<option value=fr>Français<option value=es>Español</select><button>" + T("Bewaren", "Save") + "</button></form>"
+        "<hr><form method=post action=/home><label>" + T("Adres van Home Assistant, met de add-on Ultimate IPTV (hoeft niet)", "Address of Home Assistant, with the Ultimate IPTV add-on (not needed)") + "</label><input name=home placeholder=192.168.1.10 autocapitalize=off autocomplete=off><button>" + T("Koppelen", "Link") + "</button></form>";
 }
 
 /** The sound and subtitles chosen for a series, movie or channel, for the next time. The file has a number of each, never a name or an address. */
@@ -223,14 +225,22 @@ private:
 /** Watching: what the buttons do, and what lies over the picture. */
 class Watching {
 public:
-    Watching(App& a, Pictures& p, Fonts& f, bool blueFirst, Prefs& prefs, Later& later, Worker& web) : prefs(prefs), later(later), web(web), app(a), pictures(p), blueFirst(blueFirst), player(blueFirst, [](const std::string& s) { LOG("player: %s", s.c_str()); }), bar(0, 780, 1920, 300, f), busy(510, 400, 900, 260, f), menu(1260, 90, 640, 900, f), sub(0, 720, 1920, 340, f) { choices.load(); }
+    Watching(App& a, Pictures& p, Fonts& f, bool blueFirst, Prefs& prefs, Later& later, Worker& web) : prefs(prefs), later(later), web(web), app(a), pictures(p), blueFirst(blueFirst), player(blueFirst, [](const std::string& s) { LOG("player: %s", s.c_str()); }), bar(0, 780, 1920, 300, f), busy(510, 400, 900, 260, f), menu(1260, 90, 640, 900, f), toast(1200, 30, 700, 260, f), sub(0, 720, 1920, 340, f) { choices.load(); }
     std::function<void(Trakt::Action, const Title&, double)> scrobble; std::string osKey;
     bool on() const { return playing; }
     bool running() const { return playing && player.state() == Player::Playing; }
+    // ---- from outside: Home Assistant
+    const Play& now() const { return play; }
+    const char* stateName() const { if (!playing) return "stopped"; auto s = player.state(); return s == Player::Playing ? "playing" : s == Player::Paused ? "paused" : s == Player::Failed || s == Player::Ended ? "stopped" : "buffering"; }
+    void setPause(bool on) { if (!playing || on == (player.state() == Player::Paused)) return; player.pause(on); if (on) remember(); barUntil = SDL_GetTicks() + 5000; changed = true; }
+    bool jumpTo(double sec) { if (!playing || (play.live && play.archive.empty()) || length() <= 0) return false; jump = std::clamp(sec, 0.0, std::max(0.0, length() - 5)); jumpAt = SDL_GetTicks(); barUntil = jumpAt + 4000; return true; }
+    int volume = 100; bool muted = false; void loud(float part = 1) { player.volume(muted ? 0 : part * (float)volume / 100); }
+    long long sleepUntil() const { return sleepAt ? clock() + (int)(sleepAt - SDL_GetTicks()) / 1000 : 0; }
+    void tellPerson(std::string text, int seconds) { said = std::move(text); saidUntil = SDL_GetTicks() + (Uint32)seconds * 1000u; changed = true; }
     const Layer* pointer = nullptr; void touch() { changed = true; }
     double length() const { return play.archive.empty() ? player.duration() : (double)(play.program.end - play.program.start); }
     double place() const { return player.position() + shift; }
-    void sleepIn(int minutes) { player.volume(1); sleepAt = minutes ? SDL_GetTicks() + (Uint32)minutes * 60000u : 0; if (minutes && !sleepAt) sleepAt = 1; }
+    void sleepIn(int minutes) { loud(); sleepAt = minutes ? SDL_GetTicks() + (Uint32)minutes * 60000u : 0; if (minutes && !sleepAt) sleepAt = 1; }
     void start(const Play& p, const std::string& language, bool same = false) {
         shift = 0;
         tell(Trakt::Stop); if (!same) wish = { prefs.audio, prefs.automatic ? "" : "off" };
@@ -240,9 +250,10 @@ public:
         lang = language; play = p; playing = true; picture = nullptr; changed = true; tracks = false; failed = false; jump = -1; saved = SDL_GetTicks(); barUntil = SDL_GetTicks() + 5000; begun = SDL_GetTicks();
         LOG("play %s%s", p.live ? "channel" : "title", p.from > 0 ? ", continued" : ""); if (p.live && p.archive.empty() && prefs.last != p.url) { prefs.last = p.url; prefs.save(); } std::string url = p.archive.empty() ? p.url : archiveUrl(p.archive, p.program, 0); player.open(url, p.archive.empty() ? p.from : 0, p.live, wish, prefs.subtitleLang(language));
     }
-    void stop() { if (!playing) return; remember(); tell(Trakt::Stop); turn++; player.close(); playing = false; picture = nullptr; for (Layer* l : { &bar, &busy, &menu, &sub }) l->hide(); app.refresh(); }
+    void stop() { if (!playing) return; remember(); tell(Trakt::Stop); turn++; player.close(); playing = false; picture = nullptr; for (Layer* l : { &bar, &busy, &menu, &toast, &sub }) l->hide(); app.refresh(); }
     void key(Key k) {
         Uint32 now = SDL_GetTicks(); bool shown = (Sint32)(barUntil - now) > 0; changed = true;
+        if (muted) { muted = false; loud(); }                                                                          // somebody with the controller wants to hear it
         if (sleepAt && (Sint32)(sleepAt - now) < 60000) { sleepIn(0); return; }                                      // the last minute: any button keeps it on
         if (tracks) {
             if (ids[list.at].first == 5 && (k == Key::Left || k == Key::Right)) { online.offset += k == Key::Left ? -500 : 500; list.lines[list.at].text = offsetText(); return; }
@@ -295,7 +306,7 @@ public:
         if (jump >= 0 && (Sint32)(now - jumpAt) >= 0) commit();
         if (auto p = player.next()) { if (!picture) LOG("first picture after %u ms, %s", now - begun, player.about().c_str()); picture = p; changed = true; }
         auto st = player.state(); double pos = place(), dur = length();
-        if (sleepAt) { int left = (int)(sleepAt - now); if (left <= 0) { sleepIn(0); LOG("sleep timer"); stop(); return false; } if (left < 60000) player.volume((float)left / 60000); }
+        if (sleepAt) { int left = (int)(sleepAt - now); if (left <= 0) { sleepIn(0); LOG("sleep timer"); stop(); return false; } if (left < 60000) loud((float)left / 60000); }
         if (st == Player::Failed && !failed) { failed = true; changed = true; }
         if (st == Player::Ended && !play.archive.empty()) { stop(); return false; }
         if (st == Player::Ended) { app.history.setPosition(play.id, dur > 0 ? dur : 1, dur > 0 ? dur : 1, clock()); follow(); save(); lastPos = lastDur; Play p; if (app.nextEpisode(p)) start(p, lang, true); else { player.close(); stop(); } return false; }
@@ -320,12 +331,13 @@ public:
         if (wait || !o.message.empty()) changed |= busy.update(o.message + std::to_string(wait ? o.spin : -1), [&](Canvas& v) { drawBusy(v, o); }); else changed |= busy.hide();
         if (tracks) { list.show(); std::string k = std::to_string(list.at) + "/" + std::to_string(list.first); for (auto& x : list.lines) k += "|" + x.text + (x.on ? "*" : ""); changed |= menu.update(k, [&](Canvas& v) { drawTracks(v, list); }); } else changed |= menu.hide();
         std::string text = player.subtitleText(); if (online.file) { auto* cue = cueAt(online.cues, (int)(pos * 1000) - online.offset); text = cue ? cue->text : ""; } if (text.empty()) changed |= sub.hide(); else changed |= sub.update(text + (prefs.box ? "#" : "") + std::to_string(prefs.size), [&](Canvas& v) { drawSubtitle(v, text, Prefs::SIZES[prefs.size], prefs.box); });
+        if (!said.empty() && (Sint32)(saidUntil - now) > 0) changed |= toast.update(said, [&](Canvas& v) { drawToast(v, said); }); else { said.clear(); changed |= toast.hide(); }
         auto images = player.subtitleImages(); if (images != shownImages) { shownImages = images; changed = true; }
         if (!changed) return false;
         changed = false;
         for (int y = 0; y < 1080; y++) if (picture) std::memcpy(out + (size_t)y * pitch, picture->px.data() + (size_t)y * 1920, 1920 * 4); else std::fill_n(out + (size_t)y * pitch, 1920, 0xFF000000u);
         for (auto& i : images) overlay(out, pitch, blueFirst, i->px.data(), i->x, i->y, i->w, i->h);
-        sub.move(showBar && !play.live ? 460 : showBar ? 480 : 720); sub.over(out, pitch, blueFirst); bar.over(out, pitch, blueFirst); busy.over(out, pitch, blueFirst); menu.over(out, pitch, blueFirst); if (pointer) pointer->over(out, pitch, blueFirst);
+        sub.move(showBar && !play.live ? 460 : showBar ? 480 : 720); sub.over(out, pitch, blueFirst); bar.over(out, pitch, blueFirst); busy.over(out, pitch, blueFirst); menu.over(out, pitch, blueFirst); toast.over(out, pitch, blueFirst); if (pointer) pointer->over(out, pitch, blueFirst);
         return true;
     }
 private:
@@ -402,10 +414,12 @@ private:
     Choices choices;
     struct Online { std::vector<FoundSubtitle> list; std::vector<Cue> cues; std::string lang, error; long long file = 0; int offset = 0; bool busy = false, searched = false; } online;
     Prefs& prefs; Later& later; Worker& web; int turn = 0, told = -1; double lastPos = 0, lastDur = 0; Uint32 onlineAt = 0, sleepAt = 0; bool askedOnline = true; double shift = 0;
-    App& app; Pictures& pictures; bool blueFirst; Player player; Layer bar, busy, menu, sub; Player::Wish wish; Play play; std::string lang;
+    App& app; Pictures& pictures; bool blueFirst; Player player; Layer bar, busy, menu, toast, sub; std::string said; Uint32 saidUntil = 0; Player::Wish wish; Play play; std::string lang;
     std::shared_ptr<Picture> picture; std::vector<std::shared_ptr<SubtitleImage>> shownImages; OsdMenu list; std::vector<std::pair<int, int>> ids;
     bool playing = false, changed = false, tracks = false, failed = false, onTracks = false, allOf[2] = {}; double jump = -1; int presses = 0; Uint32 jumpAt = 0, barUntil = 0, saved = 0, begun = 0, tick = 0, lastPlaying = 0;
 };
+
+#include "platform/sdl/home-desk.inc"
 
 #ifdef NATIVE_APP
 extern "C" { extern size_t native_heap; extern int native_heap_kind; size_t sceKernelGetDirectMemorySize(void); void native_note(const char*); void native_stop(const char*); void native_tell(const char*); int native_console(unsigned char*); }
@@ -438,6 +452,7 @@ int main(int, char**) { STEP("main");
     Fonts fonts;
     for (auto& f : FONT_FILES) if (!fonts.add((Fonts::Weight)f.weight, std::string(f.begin, f.end))) { FAIL("font %d missing", f.weight); return 1; }
 
+    bool dirty = true;
     std::mutex m;                                                             // everything below up to "threads"
     Account account = readAccount(), viaApi; std::string status; std::unique_ptr<Library> fresh, films; int job = 0; bool loadingFilms = false; std::atomic<bool> giveUp{ false };
     // Follows the console until somebody chooses a language in the settings. Up to 0.6.6 the app wrote down "nl" by itself, so that is not a choice.
@@ -543,6 +558,11 @@ int main(int, char**) { STEP("main");
     app.onReviews = [&](bool series, int i) { auto& l = app.library(); Title t = cleanTitle(series ? l.series[i].title : l.movies[i].title, series ? l.series[i].year : l.movies[i].year); t.season = series ? 1 : -1; info->post([&, t] { auto r = facts.reviews(t); LOG("reviews: %zu", r.size()); later.post([&, r] { std::vector<App::Review> v; const std::string lang = account.lang; for (auto& x : r) v.push_back({ x.who, (x.spoiler ? L5("(Let op: verklapt iets) ", "(Spoiler) ", "(Achtung, Spoiler) ", "(Attention, spoiler) ", "(Ojo, spoiler) ") : "") + x.text, x.rating, x.likes }); app.setReviews(v); }); }); };
     app.onForget = [&](const std::string&) { writeFile(folder() + "/history.json", app.history.save()); };
 
+    // ---- Home Assistant
+    HomeDesk home(app, *watching, prefs, later); bool askHome = false; std::string lastList;
+    home.play = [&](const Play& p) { wanted = p; dirty = true; }; home.tell = [&](const std::string& t, int s) { if (watching->on()) watching->tellPerson(t, s); else { message = t; messageUntil = SDL_GetTicks() + (Uint32)s * 1000u; } };
+    home.account = [&]() -> const Account& { return account; }; home.index = [&]() -> const Index* { return index.get(); }; home.trakt = [&] { return traktLinked; };
+
     // ---- settings
     static const std::vector<std::string> LANGS = { "nl", "en", "de", "fr", "es", "it", "pt", "pl", "tr", "ar", "ru", "uk", "sv", "da", "no", "fi", "ro", "hu", "cs", "el", "bg", "hr", "sr", "he", "ja", "ko", "zh" };
     static const std::vector<std::string> APP = { "nl", "en", "de", "fr", "es", "pt", "tr", "ar" };
@@ -561,7 +581,7 @@ int main(int, char**) { STEP("main");
     auto groupsOf = [&](bool live) { std::vector<std::pair<std::string, int>> v; std::unordered_map<std::string, size_t> at; auto add = [&](const std::string& g) { auto e = at.emplace(g, v.size()); if (e.second) v.push_back({ g, 0 }); v[e.first->second].second++; }; auto& l = app.library(); if (live) for (auto& c : l.live) add(c.group); else { for (auto& c : l.movies) add(c.group); for (auto& c : l.series) add(c.group); } return v; };
     auto chosen = [&](const GroupFilter& f) { const std::string lang = account.lang; std::string o; int n = 0; for (auto& w : f.want) if (++n <= 4) { std::string c = countryName(w, lang == "nl"); o += (o.empty() ? "" : ", ") + (w == "-" ? L5("Overig", "Other", "Sonstige", "Autres", "Otros") : c.empty() ? w : c); } return f.want.empty() ? L5("Alles", "All", "Alle", "Tout", "Todo") : n > 4 ? std::to_string(n) + L5(" gekozen", " chosen", " gewählt", " choisis", " elegidos") : o; };
     auto settings = [&] {
-        const std::string lang = account.lang; auto yes = [&](bool b) { return b ? L5("Aan", "On", "An", "Activé", "Sí") : L5("Uit", "Off", "Aus", "Désactivé", "No"); }; auto& l = app.library(); using S = Setting; std::vector<Section> v(6);
+        const std::string lang = account.lang; auto yes = [&](bool b) { return b ? L5("Aan", "On", "An", "Activé", "Sí") : L5("Uit", "Off", "Aus", "Désactivé", "No"); }; auto& l = app.library(); using S = Setting; std::vector<Section> v(7);
         auto off = [&](const GroupFilter& f) { return f.hide.empty() ? L5("Alles aan", "All on", "Alle an", "Tout activé", "Todo activado") : std::to_string(f.hide.size()) + L5(" uit", " off", " aus", " désactivés", " desactivados"); };
         Section& p = v[0]; p.icon = 0; p.title = L5("Afspeellijst", "Playlist", "Playlist", "Liste", "Lista"); p.qr = setupAddress; p.qrText = setupAddress.empty() || setupAddress.rfind("https", 0) == 0 ? "" : setupAddress.substr(7);
         p.rows = { { "list", L5("Instellen met je telefoon", "Set up with your phone", "Mit dem Handy einrichten", "Configurer avec ton téléphone", "Configurar con tu móvil"), net(L5("Scan de QR-code en vul alles in op je telefoon. Je telefoon moet op hetzelfde netwerk zitten.", "Scan the QR code and fill in everything on your phone. Your phone has to be on the same network.", "QR-Code scannen und alles am Handy eingeben. Das Handy muss im selben Netzwerk sein.", "Scanne le QR code et remplis tout sur ton téléphone, connecté au même réseau.", "Escanea el código QR y rellena todo en tu móvil, en la misma red.")), S::Button },
@@ -584,10 +604,13 @@ int main(int, char**) { STEP("main");
         Section& t = v[3]; t.icon = 3; t.title = "Trakt"; t.note = L5("Houdt bij wat je kijkt, ook op je andere apparaten.", "Keeps track of what you watch, on your other devices too.", "Merkt sich, was du schaust, auch auf anderen Geräten.", "Retient ce que tu regardes, aussi sur tes autres appareils.", "Recuerda lo que ves, también en tus otros dispositivos.");
         t.rows = { { "trakt", "Trakt: " + (traktLinked ? L5("gekoppeld als ", "linked as ", "verbunden als ", "associé à ", "vinculado como ") + (traktUser.empty() ? "Trakt" : traktUser) : L5("niet gekoppeld", "not linked", "nicht verbunden", "non associé", "sin vincular")), traktLinked ? L5("Kies dit om te ontkoppelen", "Choose this to unlink", "Auswählen, um zu trennen", "Choisis ceci pour dissocier", "Elige esto para desvincular") : L5("Koppel met een QR-code op je telefoon", "Link with a QR code on your phone", "Mit QR-Code am Handy verbinden", "Associe avec un QR code", "Vincula con un código QR"), S::Button } };
         if (traktLinked) t.rows.push_back({ "traktsync", L5("Nu bijwerken", "Update now", "Jetzt aktualisieren", "Mettre à jour", "Actualizar ahora"), "" });
-        Section& k = v[4]; k.icon = 5; k.title = L5("Pincode", "PIN", "PIN", "Code PIN", "PIN"); k.note = L5("Verberg groepen achter een pincode. Ze staan dan nergens in de app, ook niet bij zoeken, tot je de code invult.", "Hide groups behind a PIN. They are nowhere in the app then, also not when searching, until you enter the code.", "Gruppen hinter einer PIN verstecken. Sie sind dann nirgends in der App zu sehen, bis der Code eingegeben wird.", "Cache des groupes derrière un code PIN. Ils n’apparaissent nulle part sans le code.", "Oculta grupos tras un PIN. No aparecen en la app hasta que lo introduzcas.");
+        Section& o = v[4]; o.icon = 6; o.title = "Home Assistant"; o.note = L5("Start zenders en films vanuit Home Assistant en zie daar wat er speelt. Hiervoor is de add-on Ultimate IPTV nodig. Zonder werkt de app net zo goed.", "Start channels and movies from Home Assistant and see there what is on. This needs the Ultimate IPTV add-on. Without it the app works just as well.", "Starte Sender und Filme aus Home Assistant und sieh dort, was läuft. Dafür braucht es das Add-on Ultimate IPTV. Ohne funktioniert die App genauso gut.", "Lance des chaînes et des films depuis Home Assistant et vois ce qui passe. Il faut le module Ultimate IPTV. Sans lui, l’app marche tout aussi bien.", "Inicia canales y películas desde Home Assistant y mira qué se reproduce. Necesita el complemento Ultimate IPTV. Sin él, la app funciona igual de bien.");
+        o.rows = { { "home", home.linked() ? "Home Assistant: " + (home.online() ? L5("verbonden", "connected", "verbunden", "connecté", "conectado") : L5("niet bereikbaar", "not reachable", "nicht erreichbar", "injoignable", "no disponible")) : L5("Koppelen met Home Assistant", "Link with Home Assistant", "Mit Home Assistant verbinden", "Associer Home Assistant", "Vincular con Home Assistant"), home.linked() ? L5("Kies dit om te ontkoppelen", "Choose this to unlink", "Auswählen, um zu trennen", "Choisis ceci pour dissocier", "Elige esto para desvincular") : L5("De app zoekt de add-on zelf op je netwerk", "The app looks for the add-on on your network by itself", "Die App sucht das Add-on selbst im Netzwerk", "L’app cherche le module sur ton réseau", "La app busca el complemento en tu red"), S::Button } };
+        if (home.linked()) { o.rows.push_back({ "", L5("Naam in Home Assistant", "Name in Home Assistant", "Name in Home Assistant", "Nom dans Home Assistant", "Nombre en Home Assistant"), home.name(), S::Info }); o.rows.push_back({ "", L5("Adres", "Address", "Adresse", "Adresse", "Dirección"), home.shown(), S::Info }); }
+        Section& k = v[5]; k.icon = 5; k.title = L5("Pincode", "PIN", "PIN", "Code PIN", "PIN"); k.note = L5("Verberg groepen achter een pincode. Ze staan dan nergens in de app, ook niet bij zoeken, tot je de code invult.", "Hide groups behind a PIN. They are nowhere in the app then, also not when searching, until you enter the code.", "Gruppen hinter einer PIN verstecken. Sie sind dann nirgends in der App zu sehen, bis der Code eingegeben wird.", "Cache des groupes derrière un code PIN. Ils n’apparaissent nulle part sans le code.", "Oculta grupos tras un PIN. No aparecen en la app hasta que lo introduzcas.");
         if (prefs.pin.empty()) k.rows = { { "pinset", L5("Pincode instellen", "Set a PIN", "PIN einrichten", "Définir un code PIN", "Configurar un PIN"), L5("Groepen voor volwassenen worden dan meteen beveiligd", "Groups for adults are protected at once", "Gruppen für Erwachsene werden sofort geschützt", "Les groupes pour adultes sont protégés aussitôt", "Los grupos para adultos quedan protegidos"), S::Button } };
         else { bool open = prefs.live.open; auto some = [&](const GroupFilter& f) { return f.lock.size() == 1 ? L5("1 groep", "1 group", "1 Gruppe", "1 groupe", "1 grupo") : std::to_string(f.lock.size()) + L5(" groepen", " groups", " Gruppen", " groupes", " grupos"); }; k.rows = { { "pinopen", open ? L5("Nu weer verbergen", "Hide again now", "Jetzt wieder verstecken", "Cacher à nouveau", "Volver a ocultar") : L5("Tonen tot de app sluit", "Show until the app closes", "Anzeigen, bis die App schließt", "Afficher jusqu’à la fermeture", "Mostrar hasta cerrar la app"), open ? L5("De beveiligde groepen zijn nu te zien", "The protected groups are visible now", "Die geschützten Gruppen sind jetzt sichtbar", "Les groupes protégés sont visibles", "Los grupos protegidos están visibles") : L5("Vraagt om je pincode", "Asks for your PIN", "Fragt nach der PIN", "Demande le code PIN", "Pide el PIN"), S::Button }, { "pinlive", L5("Beveiligd bij live tv", "Protected in live TV", "Geschützt bei Live-TV", "Protégés en direct", "Protegidos en directo"), some(prefs.live) }, { "pinfilms", L5("Beveiligd bij films en series", "Protected in movies and series", "Geschützt bei Filmen und Serien", "Protégés dans films et séries", "Protegidos en películas y series"), some(prefs.films) }, { "pinoff", L5("Pincode uitzetten", "Turn the PIN off", "PIN ausschalten", "Désactiver le code PIN", "Quitar el PIN"), "" } }; }
-        Section& a = v[5]; a.icon = 4; a.title = L5("Over", "About", "Über", "À propos", "Acerca de"); a.note = L5("Mediaspeler voor je eigen afspeellijst. Verkoopt geen zenders, films of abonnementen: je koppelt je eigen bronnen.", "Media player for your own playlist. Sells no channels, movies or subscriptions: you connect your own sources.", "Mediaplayer für deine eigene Playlist. Verkauft keine Sender, Filme oder Abos.", "Lecteur multimédia pour ta propre liste. Ne vend ni chaînes, ni films, ni abonnements.", "Reproductor para tu propia lista. No vende canales, películas ni suscripciones.");
+        Section& a = v[6]; a.icon = 4; a.title = L5("Over", "About", "Über", "À propos", "Acerca de"); a.note = L5("Mediaspeler voor je eigen afspeellijst. Verkoopt geen zenders, films of abonnementen: je koppelt je eigen bronnen.", "Media player for your own playlist. Sells no channels, movies or subscriptions: you connect your own sources.", "Mediaplayer für deine eigene Playlist. Verkauft keine Sender, Filme oder Abos.", "Lecteur multimédia pour ta propre liste. Ne vend ni chaînes, ni films, ni abonnements.", "Reproductor para tu propia lista. No vende canales, películas ni suscripciones.");
         a.rows = { { "license", L5("Licentie: ", "Licence: ", "Lizenz: ", "Licence : ", "Licencia: ") + licenseText(), license.code.empty() ? L5("Kies dit om opnieuw te controleren", "Choose this to check again", "Auswählen, um erneut zu prüfen", "Choisis ceci pour vérifier", "Elige esto para comprobar") : L5("Activatiecode ", "Activation code ", "Aktivierungscode ", "Code d’activation ", "Código de activación ") + license.code, S::Button } };
         a.rows.push_back({ "getapps", L5("Download voor Android en Windows", "Download for Android and Windows", "Download für Android und Windows", "Télécharger pour Android et Windows", "Descargar para Android y Windows"), L5("Scan de QR-code met je telefoon.", "Scan the QR code with your phone.", "Scanne den QR-Code mit dem Handy.", "Scanne le QR code avec ton téléphone.", "Escanea el código QR con el móvil."), S::Button });
         a.rows.push_back({ "discord", L5("Praat mee op Discord", "Join us on Discord", "Rede mit auf Discord", "Rejoins-nous sur Discord", "Únete en Discord"), L5("Vragen, ideeën en nieuws. Scan de QR-code met je telefoon.", "Questions, ideas and news. Scan the QR code with your phone.", "Fragen, Ideen und Neues. Scanne den QR-Code mit dem Handy.", "Questions, idées et nouveautés. Scanne le QR code avec ton téléphone.", "Preguntas, ideas y novedades. Escanea el código QR con el móvil."), S::Button });
@@ -694,7 +717,8 @@ int main(int, char**) { STEP("main");
                 if (p == Trakt::Linked) { keepTrakt(); LOG("trakt: linked"); later.post([&, u = trakt.user()] { traktLinked = true; traktUser = u; ++linking; app.setCard({}); const std::string lang = account.lang; message = L5("Gekoppeld met Trakt", "Linked with Trakt", "Mit Trakt verbunden", "Trakt associé", "Vinculado con Trakt"); messageUntil = SDL_GetTicks() + 4000; syncTrakt(); }); return; }
                 c.status = p == Trakt::Expired ? L5("De code is verlopen. Open dit scherm opnieuw.", "The code has expired. Open this screen again.", "Der Code ist abgelaufen.", "Le code a expiré.", "El código ha caducado.") : L5("Trakt weigerde de koppeling.", "Trakt refused.", "Trakt hat abgelehnt.", "Trakt a refusé.", "Trakt lo ha rechazado."); show(c); return;
             } }); };
-    app.onCardClosed = [&] { ++linking; };
+    app.onCardClosed = [&] { ++linking; home.cancel(); askHome = false; };
+    home.device = [&] { return "ha-" + base64url(sha256("ha|" + deviceId)).substr(0, 22); };                    // the add-on never gets the number of the licence
     std::vector<std::string> codes;
     auto languages = [&](const std::string& id, const std::string& title, const std::vector<std::string>& l, const std::string& now, const std::string& first) { codes = l; std::vector<std::string> n; if (!first.empty()) { codes.insert(codes.begin(), ""); n.push_back(first); } int at = 0; for (size_t i = 0; i < codes.size(); i++) { if (!codes[i].empty()) n.push_back(languageName(codes[i])); if (codes[i] == now) at = (int)i; } app.choose(id, title, n, at); };
     auto pinHash = [&](const std::string& p) { return base64url(sha256("pin|" + deviceId + "|" + p)); }; std::string pinFirst;
@@ -725,6 +749,7 @@ int main(int, char**) { STEP("main");
         else if (id == "pinset") app.askPin(id, L5("Kies een pincode", "Choose a PIN", "PIN wählen", "Choisis un code PIN", "Elige un PIN"));
         else if (id == "pinopen" && prefs.live.open) prefs.live.open = prefs.films.open = false;
         else if (id.rfind("pin", 0) == 0) { if (id != "pinopen" && id != "pinoff" && prefs.live.open) pinDone(id); else app.askPin(id, L5("Vul je pincode in", "Enter your PIN", "PIN eingeben", "Saisis ton code PIN", "Introduce tu PIN")); }
+        else if (id == "home") { if (home.linked()) home.unlink(); else home.pair(""); }
         else if (id == "trakt" && !traktLinked) link();
         else if (id == "trakt") { traktLinked = false; traktUser.clear(); seenThere = {}; traktWork->post([&] { trakt.unlink(); keepTrakt(); }); }
         else if (id == "traktsync") { syncTrakt(); message = L5("Trakt wordt bijgewerkt", "Updating Trakt", "Trakt wird aktualisiert", "Mise à jour de Trakt", "Actualizando Trakt"); messageUntil = SDL_GetTicks() + 3000; }
@@ -789,6 +814,7 @@ int main(int, char**) { STEP("main");
             wake();
         });
     };
+    Card homeCard; bool newPage = false;
     HttpServer server; const int port = 8686;
     bool serving =
 #ifndef __PROSPERO__
@@ -806,9 +832,14 @@ int main(int, char**) { STEP("main");
             bool ok = saveAccount(a); account = a; reload = true; wake(); nl = a.lang == "nl";
             r.body = page(ok ? (nl ? "Bewaard. Kijk op de tv." : "Saved. Look at the TV.") : (nl ? "Bewaren op de PS5 lukt niet." : "Could not save on the PS5."), nl);
         } else if (method == "POST" && path == "/search") { std::string q = formValue(body, "q"); if (!q.empty()) later.post([&, q] { if (!watching->on() && !app.walled()) app.search(q); }); r.body = page(nl ? "Kijk op de tv." : "Look at the TV.", nl); }
+        else if (method == "POST" && path == "/home") { std::string at = homeAddress(formValue(body, "home")); if (!at.empty()) later.post([&, at] { askHome = false; home.pair(at); }); r.body = page(nl ? "Kijk op de tv." : "Look at the TV.", nl); }
         else if (path == "/") r.body = page("", nl);
         else r.status = 404;
         return r; });
+    home.needAddress = [&] {                                                                                       // not found by itself: ask for the address, on the phone
+        const std::string lang = account.lang; Card c; c.on = true; c.title = L5("Add-on niet gevonden", "Add-on not found", "Add-on nicht gefunden", "Module introuvable", "Complemento no encontrado");
+        c.text = L5("Staat de add-on Ultimate IPTV aan in Home Assistant, en zit deze PS5 op hetzelfde netwerk? Is alles goed, scan dan de QR-code en vul het adres van Home Assistant in, bijvoorbeeld 192.168.1.10.", "Is the Ultimate IPTV add-on running in Home Assistant, and is this PS5 on the same network? If so, scan the QR code and enter the address of Home Assistant, for example 192.168.1.10.", "Läuft das Add-on Ultimate IPTV in Home Assistant, und ist diese PS5 im selben Netzwerk? Wenn ja, scanne den QR-Code und gib die Adresse von Home Assistant ein, zum Beispiel 192.168.1.10.", "Le module Ultimate IPTV est-il lancé dans Home Assistant, et cette PS5 est-elle sur le même réseau ? Si oui, scanne le QR code et saisis l’adresse de Home Assistant, par exemple 192.168.1.10.", "¿Está en marcha el complemento Ultimate IPTV en Home Assistant y esta PS5 en la misma red? Si es así, escanea el código QR y escribe la dirección de Home Assistant, por ejemplo 192.168.1.10.");
+        if (serving) c.qr = setupAddress; else c.status = L5("Pagina openen…", "Opening a page…", "Seite wird geöffnet…", "Ouverture de la page…", "Abriendo la página…"); homeCard = c; app.setCard(c); askHome = true; newPage = !serving; wake(); };
     std::string address = serving && !localAddress().empty() ? "http://" + localAddress() + ":" + std::to_string(port) : "";
     if (!serving) LOG("port %d: %s", port, std::strerror(errno));
     LOG("setup page: %s", address.empty() ? "not available" : address.c_str());
@@ -816,23 +847,26 @@ int main(int, char**) { STEP("main");
     // No page of our own (a title of the console may not listen on the network): then over the website.
     struct { PhonePage page; Uint32 next = 0; bool busy = false; } relay;
     auto askPhone = [&](Uint32 now) {
-        if (serving || relay.busy || !licensed || (Sint32)(now - relay.next) < 0) return;
+        if (serving || relay.busy || !licensed) return; if (newPage) { newPage = false; relay.page = {}; relay.next = now; }
+        if ((Sint32)(now - relay.next) < 0) return;
         relay.busy = true; relay.next = now + 3000; Account a = account; const std::string site = "https://ultimateiptvapp.com/api/v1/setup";
-        phoneWork->post([&, a, site, p = relay.page]() mutable {
+        const std::string lang = account.lang, ask = askHome ? L5("Adres van Home Assistant, bijvoorbeeld 192.168.1.10", "Address of Home Assistant, for example 192.168.1.10", "Adresse von Home Assistant, zum Beispiel 192.168.1.10", "Adresse de Home Assistant, par exemple 192.168.1.10", "Dirección de Home Assistant, por ejemplo 192.168.1.10") : "";
+        phoneWork->post([&, a, site, ask, p = relay.page]() mutable {
             std::vector<PhoneAnswer> got; bool fresh = false;
-            if (p.id.empty()) { auto r = phoneWork->web()({ "POST", site, phoneRequest(a.lang, !a.empty(), !a.osKey.empty(), !a.backup.empty()), { { "Content-Type", "application/json" } } }); fresh = r.ok() && phonePage(r.body, p); LOG("setup over the website: %s", fresh ? "ready" : r.error.empty() ? std::to_string(r.status).c_str() : r.error.c_str()); }
+            if (p.id.empty()) { auto r = phoneWork->web()({ "POST", site, phoneRequest(a.lang, !a.empty(), !a.osKey.empty(), !a.backup.empty(), ask), { { "Content-Type", "application/json" } } }); fresh = r.ok() && phonePage(r.body, p); LOG("setup over the website: %s", fresh ? "ready" : r.error.empty() ? std::to_string(r.status).c_str() : r.error.c_str()); }
             else { auto r = phoneWork->web()({ "GET", site + "/" + p.id + "?k=" + p.secret, "", {} }); if (r.ok()) got = phoneAnswers(r.body); if (!got.empty()) { phoneWork->web()({ "DELETE", site + "/" + p.id + "?k=" + p.secret, "", {} }); p = {}; }      // nothing of it stays on the website
                 else if (r.status >= 400 && r.status < 500) p = {}; }
             later.post([&, p, got, fresh] {
-                relay.busy = false; bool other = p.id != relay.page.id; relay.page = p; if (other) { std::lock_guard l(m); address = p.url; wake(); } if (fresh) relay.next = SDL_GetTicks() + 3000;
+                relay.busy = false; bool other = p.id != relay.page.id; relay.page = p; if (other) { std::lock_guard l(m); address = p.url; wake(); } if (other && askHome && !p.url.empty()) { homeCard.qr = p.url + "/more"; homeCard.status.clear(); app.setCard(homeCard); } if (fresh) relay.next = SDL_GetTicks() + 3000;
                 for (auto& x : got) {
+                    if (!x.home.empty()) { std::string at = homeAddress(x.home); askHome = false; if (!at.empty()) home.pair(at); if (x.url.empty()) continue; }
                     { std::lock_guard l(m); Account n = account; if (!x.osKey.empty()) n.osKey = x.osKey; if (!x.same) { n.url = x.xtream ? "" : x.url; n.server = x.xtream ? x.url : ""; n.user = x.xtream ? x.user : ""; n.pass = x.xtream ? x.pass : ""; n.backup = x.backup; reload = true; } else if (!x.backup.empty() && x.backup != n.backup) { n.backup = x.backup; reload = true; } account = n; saveAccount(n); }
                     std::set<std::string> want; std::string w; for (char c : x.groups + ",") if (c == ',' || c == ';' || c == ' ') { if (w.size() >= 2 && w.size() <= 3) want.insert(w); w.clear(); } else w += (char)std::toupper((unsigned char)c);
                     if (!want.empty()) { prefs.live.want = prefs.films.want = want; prefs.save(); applyFilter(); }
                     const std::string lang = account.lang; message = L5("Ontvangen van je telefoon", "Received from your phone", "Vom Handy empfangen", "Reçu de ton téléphone", "Recibido del móvil"); messageUntil = SDL_GetTicks() + 5000; wake(); LOG("setup: received from the phone"); } }); }); };
 
     Canvas canvas(1920, 1080, fonts);
-    std::set<SDL_JoystickID> open; bool started = false; bool dirty = true, run = true, have = false, waiting = false; int minute = -1;
+    std::set<SDL_JoystickID> open; bool started = false; bool run = true, have = false, waiting = false; int minute = -1;
     Key held = Key::Ok; bool repeat = false; Uint32 next = 0; int axis[2] = { 0, 0 };
     auto send = [&](Key k) { if (watching->on()) { watching->key(k); if (!watching->on()) dirty = true; } else { app.key(k); dirty = true; } };
     Layer arrow(0, 0, 60, 60, fonts); float px = 960, py = 560; int stick[2] = { 0, 0 }; bool pointing = false, moved = false; Uint32 pointAt = 0, stickAt = 0;
@@ -878,6 +912,7 @@ int main(int, char**) { STEP("main");
             if (stickAt && now != stickAt) movePointer(px + v[0] * dt, py + v[1] * dt); stickAt = now;
         } else { stickAt = 0; if (pointing && now - pointAt > 4000) hidePointer(); }
         if (repeat && (Sint32)(now - next) >= 0) { send(held); next = now + (watching->on() ? 160 : 90); }
+        home.run(now, have); if (std::string l = account.url + "|" + account.server + "|" + account.user + "|" + account.pass; l != lastList) { if (!lastList.empty()) home.listChanged(); lastList = l; }
         if (wanted && app.walled()) wanted.reset();
         if (wanted) { watching->start(*wanted, account.lang); wanted.reset(); }
         bool again; { std::lock_guard l(m); again = std::exchange(reload, false); }
@@ -935,7 +970,7 @@ int main(int, char**) { STEP("main");
         if (first) { LOG("on the screen"); first = false; }
     }
     LOG("closing"); watching->stop(); writeFile(folder() + "/history.json", app.history.save());
-    server.stop(); { std::lock_guard l(m); job++; } giveUp = true; if (loader.joinable()) loader.join();
+    home.close(); server.stop(); { std::lock_guard l(m); job++; } giveUp = true; if (loader.joinable()) loader.join();
     ++linking; traktWork.reset(); guideWork.reset(); phoneWork.reset(); info.reset(); web.reset(); later.run(); watching.reset(); SDL_Quit();
     LOG("closed");
 #ifdef __PROSPERO__

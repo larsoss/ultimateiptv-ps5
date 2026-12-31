@@ -3,6 +3,7 @@
 #include "core/epg.hpp"
 #include "core/favorites.hpp"
 #include "core/groups.hpp"
+#include "core/home.hpp"
 #include "core/phone.hpp"
 #include "core/license.hpp"
 #include "core/usage.hpp"
@@ -25,6 +26,13 @@ int main() {
     Episode e; CHECK(parseEpisode("MobLand (2025) S02E10 Finale", e) && e.season == 2 && e.number == 10 && e.series == "MobLand (2025)");
     CHECK(parseEpisode("Dark - s1 e3", e) && e.series == "Dark" && e.number == 3); CHECK(!parseEpisode("Heroes E2", e)); CHECK(!parseEpisode("Class 1E2", e));
     size_t i = 0; CHECK(nextCodepoint("\xF0\x9F\x8E\xAC", i) == 0x1F3AC && i == 4); i = 0; CHECK(nextCodepoint("\xC3", i) == 0xFFFD && i == 1);
+    // Home Assistant: names as somebody says them, orders, the network
+    CHECK(likeness("npo een", "NL | NPO 1 HD") >= .99); CHECK(likeness("RTL vier", "RTL4 FHD") >= .99); CHECK(likeness("RTL 4", "RTL 5") < .75); CHECK(likeness("RTL 4", "RTL 4") > likeness("RTL 4", "RTL 4 HD")); CHECK(likeness("ziggo sport", "NL: Ziggo Sport Docu HD") > .75); CHECK(likeness("discovery", "Discovry") > .75); CHECK(likeness("één", "BE | EEN") >= .99);
+    CHECK(likeness("dune", "Dune: Part Two") < likeness("dune", "Dune")); CHECK(likeness("eurosport", "Eurosport 2") < likeness("eurosport", "Eurosport 1 HD") + .01); CHECK(likeness("", "x") == 0); CHECK(likeness("مسلسل", "مسلسل") >= .99); CHECK(likeness("film", "News") < .5);
+    { std::string a = "NL | RTL 5", b = "NL | RTL 4 4K", c = "NL | RTL 4", d = "SBS6", e2 = "SBS 9"; std::vector<const std::string*> l{ &a, &b, &c, &d, &e2 }; std::vector<int> like; CHECK(findName("rtl vier", l, &like) == 2); CHECK(findName("SBS zes", l) == 3); CHECK(findName("sbs", l, &like) >= 3); CHECK(findName("Canvas", l) == -1); }
+    CHECK(homeAddress(" 192.168.1.5/ ") == "http://192.168.1.5:8765"); CHECK(homeAddress("http://homeassistant.local:8123/lovelace") == "http://homeassistant.local:8765"); CHECK(homeAddress("10.0.0.2:9000") == "http://10.0.0.2:9000"); CHECK(homeAddress("a b").empty()); CHECK(homeHosts("192.168.1.20").size() == 253); CHECK(homeHosts("").empty());
+    CHECK(homeCommand("volume 40").number == 40 && homeCommand("volume 40").has); CHECK(homeCommand("{\"command\":\"Seek\",\"value\":-30}").name == "seek"); CHECK(homeCommand("{\"command\":\"seek\",\"value\":-30}").number == -30); CHECK(!homeCommand("pause").has);
+    { auto o = homeOrders("{\"name\":\"Game\",\"messages\":[{\"t\":\"set_channel\",\"p\":\"NPO 1\"},{\"t\":\"vod/play\",\"p\":\"{\\\"title\\\":\\\"Dune\\\"}\"}]}"); CHECK(o.size() == 2 && o[0].text == "NPO 1" && o[1].text == "{\"title\":\"Dune\"}"); Home h; h.address = "http://x:1"; CHECK(homeRegistered("{\"pairing\":{\"code\":\"012345\"}}", h).code == "012345"); CHECK(homeRegistered("{\"tv_id\":\"ps5_1\",\"name\":\"PS5\",\"token\":\"T\"}", h).linked); Home k; CHECK(k.load(h.save()) && k.token == "T" && k.linked()); CHECK(homeLink(h, { { "state", "{}" } }, 20).body == "{\"publish\":[{\"t\":\"state\",\"p\":{}}],\"wait\":20}"); }
     // json
     Json j; CHECK(Json::parse("{\"a\":[1,\"\\u00e9\\ud83c\\udfac\",null,true],\"b\":{\"c\":-2.5}}", j)); CHECK(j["a"].items[1].text == "é🎬"); CHECK(j["b"].str("c") == "-2.5"); CHECK(j["zz"]["y"].type == Json::Null);
     for (auto s : { "{", "[1,]", "{\"a\"1}", "nul", "\"x", "[1] x", "{\"a\":\"\\u12\"}", "" }) CHECK(!Json::parse(s, j));
@@ -97,6 +105,7 @@ int main() {
     { auto f = GroupFilter::parse(""); f.lock.insert("NL | XXX"); CHECK(!f.keep("NL | XXX") && f.locked("NL | XXX") && GroupFilter::adult("NL | XXX") && !GroupFilter::adult("NL | KIDS")); f.open = true; CHECK(f.keep("NL | XXX")); }
     CHECK(drawOrder("NPO 1") == "NPO 1" && drawOrder("سلام: HD 3!") == "!HD 3 :\uFEE1\uFEFC\uFEB3" && drawOrder("PIN سلام", true) == "\uFEE1\uFEFC\uFEB3 PIN" && drawOrder("NL | A.", true) == "NL | A." && drawOrder("AR | سلام HD") == "AR | \uFEE1\uFEFC\uFEB3 HD");
     { Fonts f; CHECK(f.load("assets/fonts")); for (uint32_t c : { 0x1D34u, 0x1D2Cu, 0x25CFu, 0x2726u, 0x15Fu, 0x39Fu, 0xFEE1u, 0x1F1F3u, 0x26Au, 0x2076u }) CHECK(!f.glyph(c, Fonts::SemiBold, 30).a.empty()); CHECK(f.glyph(0xE123, Fonts::SemiBold, 30).advance == 0); CHECK(f.glyph(0x1D34, Fonts::SemiBold, 30).h < f.glyph('H', Fonts::SemiBold, 30).h); }
+    { Json j; CHECK(Json::parse(phoneRequest("nl", true, false, false, "Adres"), j) && j["settings"].items.size() == 1 && j["settings"].items[0].str("key") == "home"); auto l = phoneAnswers("{\"items\":[{\"settings\":{\"home\":\" 192.168.1.10 \"}}]}"); CHECK(l.size() == 1 && l[0].home == "192.168.1.10" && l[0].same && l[0].url.empty()); }
     { PhonePage p; Json j; CHECK(Json::parse(phoneRequest("nl", false, false), j) && j["prefill"].str("url").empty() && j["labels"].str("url") == "M3U-link" && j["labels"].str("save") == "Naar PlayStation sturen" && phonePage(R"({"id":"a","secret":"b","url":"https://x/s/a"})", p) && !phonePage("{}", p));
       CHECK(Json::parse(phoneRequest("nl", true, false), j) && j["prefill"].str("url") == "https://ongewijzigd" && j["labels"].str("url").find("al een lijst") != std::string::npos && j["labels"].str("server") == "Server (http://host:poort)");
       auto l = phoneAnswers(R"({"items":[{"type":"xtream","url":"http://h:80","user":"u","pass":"p","groups":"NL, BE","sub":{"key":"K"}},{"settings":{}},{"type":"m3u","url":"https://ongewijzigd","sub":{"key":"L"}}]})"); CHECK(l.size() == 2 && l[0].xtream && !l[0].same && l[0].osKey == "K" && l[1].same && l[1].osKey == "L"); }

@@ -69,6 +69,11 @@ void drawBusy(Canvas& c, const Osd& o) {
     if (o.message.empty()) return;
     float w = std::min(860.f, c.measure(o.message, 30, Fonts::SemiBold) + 80); Rect r{ 450 - w / 2, 166, w, 70 }; c.box(r, 35, rgb(0x1A1310, .88f)); c.border(r, 35, 2, rgb(0xFFFFFF, .16f)); c.text(r.x + 40, r.y + 45, o.message, 30, Fonts::SemiBold, WHITE, w - 70);
 }
+void drawToast(Canvas& c, const std::string& text) {
+    float w = std::min(580.f, c.measure(text, 30, Fonts::SemiBold)); int lines = w < 580 ? 1 : (int)std::min(5.f, std::ceil(c.measure(text, 30, Fonts::SemiBold) / 540)); Rect r{ 680 - w - 72, 20, w + 72, 44 + lines * 40.f };
+    c.box(r, 26, rgb(0x1A1310, .93f)); c.border(r, 26, 2, rgb(0xFFFFFF, .16f)); c.box({ r.x + 18, r.y + 20, 6, r.h - 40 }, 3, ACCENT);
+    if (lines == 1) c.text(r.x + 42, r.y + 52, text, 30, Fonts::SemiBold, WHITE, w + 10); else c.paragraph(r.x + 42, r.y + 52, 590, text, 30, Fonts::SemiBold, WHITE, 40, 5);
+}
 void drawTracks(Canvas& c, const OsdMenu& m) {
     int n = (int)m.lines.size(), first = m.first, shown = std::min(n, OsdMenu::SHOWN);
     Rect p{ 20, 20, 600, 40 + shown * 64.f }; c.box(p, 26, rgb(0x1A1512, .95f)); c.border(p, 26, 2, rgb(0xFFFFFF, .14f));

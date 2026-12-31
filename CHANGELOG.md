@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.13 (not released yet)
+
+- Home Assistant, for who uses it: link the app in Settings, Home Assistant. The app finds the Ultimate IPTV add-on by itself and shows a code to
+  confirm there. While the app is open you can start a channel, movie or episode from Home Assistant, pause, skip, set the volume and the sleep
+  timer, show a message on the screen, and see what is on. Nothing on the console is open for the network: the app asks the add-on.
+  Without the add-on everything works as before.
+- Groups behind the PIN are not told to Home Assistant and cannot be started from there.
+
 ## Pictures — 31 December 2026
 
 - README: new pictures, with open movies of the Blender Foundation (CC BY) and invented channels. The app itself did not change.

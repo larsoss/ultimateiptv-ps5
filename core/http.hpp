@@ -15,6 +15,10 @@ HttpAnswer httpGet(const std::string& url, size_t maxBytes = 256u << 20, int tim
 extern HttpAnswer (*secureGet)(const std::string& url, size_t maxBytes, int timeoutSec, const std::atomic<bool>* stop);
 
 struct Request { std::string method, url, body; std::vector<std::pair<std::string, std::string>> headers; };
+/** A question to something on the home network, over plain http: any method, with headers. No redirects. */
+HttpAnswer httpAsk(const Request& q, int timeoutSec, const std::atomic<bool>* stop = nullptr);
+/** Which of these hosts have this port open? Asks many at the same time; ms: how long one may take. */
+std::vector<std::string> openPorts(const std::vector<std::string>& hosts, int port, int ms, const std::atomic<bool>* stop = nullptr);
 
 /** One page at a time, for the local network. handler(method, path, body) -> {status, html}. */
 class HttpServer {

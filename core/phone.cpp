@@ -13,15 +13,15 @@ static const struct { const char *lang, *same, *link; } KEPT[] = {
     { "pt", "https://sem-alteracao", "Link M3U — já há uma lista; troque isto só para usar outra" },
     { "tr", "https://degismedi", "M3U bağlantısı — zaten bir liste var; yalnızca başka bir liste için değiştirin" },
     { "ar", "https://unchanged", "رابط M3U — توجد قائمة بالفعل؛ غيّر هذا فقط لاستخدام قائمة أخرى" } };
-std::string phoneRequest(const std::string& lang, bool hasList, bool hasKey, bool hasBackup) {
+std::string phoneRequest(const std::string& lang, bool hasList, bool hasKey, bool hasBackup, const std::string& home) {
     std::string labels = PHONE_LABELS[0].json, url; for (auto& l : PHONE_LABELS) if (lang == l.lang) labels = l.json;
     if (hasList) { auto k = KEPT[0]; for (auto& x : KEPT) if (lang == x.lang) k = x; url = k.same; const std::string at = "\"url\": \""; size_t b = labels.find(at) + at.size(); labels.replace(b, labels.find('"', b) - b, k.link); }
-    return "{\"labels\":" + labels + ",\"prefill\":{\"type\":\"m3u\",\"url\":" + Json::quote(url) + ",\"hasOsKey\":" + (hasKey ? "true" : "false") + ",\"hasBackup\":" + (hasBackup ? "true" : "false") + "},\"settings\":[]}";
+    return "{\"labels\":" + labels + ",\"prefill\":{\"type\":\"m3u\",\"url\":" + Json::quote(url) + ",\"hasOsKey\":" + (hasKey ? "true" : "false") + ",\"hasBackup\":" + (hasBackup ? "true" : "false") + "},\"settings\":[" + (home.empty() ? "" : "{\"key\":\"home\",\"type\":\"text\",\"section\":\"Home Assistant\",\"label\":" + Json::quote(home) + ",\"value\":\"\"}") + "]}";
 }
 bool phonePage(const std::string& a, PhonePage& p) { Json j; if (!Json::parse(a, j)) return false; p = { j.str("id"), j.str("secret"), j.str("url") }; return !p.id.empty() && !p.secret.empty() && p.url.rfind("https://", 0) == 0; }
 std::vector<PhoneAnswer> phoneAnswers(const std::string& a) {
     std::vector<PhoneAnswer> l; Json j; if (!Json::parse(a, j)) return l;
-    for (auto& x : j["items"].items) { PhoneAnswer p; p.url = trim(x.str("url")); if (p.url.empty()) continue; for (auto& k : KEPT) if (p.url == k.same) p.same = true; p.xtream = x.str("type") == "xtream"; p.user = x.str("user"); p.pass = x.str("pass"); p.groups = x.str("groups"); p.backup = trim(x.str("backup")); p.osKey = x["sub"].str("key"); l.push_back(p); }
+    for (auto& x : j["items"].items) { PhoneAnswer p; p.url = trim(x.str("url")); p.home = trim(x["settings"].str("home")); if (p.url.empty()) { if (!p.home.empty()) { p.same = true; l.push_back(p); } continue; } for (auto& k : KEPT) if (p.url == k.same) p.same = true; p.xtream = x.str("type") == "xtream"; p.user = x.str("user"); p.pass = x.str("pass"); p.groups = x.str("groups"); p.backup = trim(x.str("backup")); p.osKey = x["sub"].str("key"); l.push_back(p); }
     return l;
 }
 }
