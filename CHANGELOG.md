@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.13 (not released yet)
+## 0.6.13 (test build)
 
 - Next episode: 30 seconds before the end a card comes up with the picture and the name of the next episode and the time that is left. Cross starts it,
   Circle takes the card away, and nothing of the episode is cut off. Who goes on earlier, while the credits run, gets the card at that moment with

@@ -9,7 +9,7 @@ Also in the [ProsperoStore](https://prosperostore.net/app/PPSA98686/). Only for 
 
 **Questions, ideas or a problem?** Join the [Discord server](https://ultimateiptvapp.com/discord). Never share your playlist or password there.
 
-> **Status: 0.6.12, test build.** Live TV, movies and series play, with sound and subtitles. Not yet tried
+> **Status: 0.6.13, test build.** Live TV, movies and series play, with sound and subtitles. Not yet tried
 > on many streams.
 
 ![Main menu](docs/menu.png)
@@ -36,7 +36,7 @@ watched in another app that works with Trakt counts too. You need a free Trakt a
 - **Your playlist stays yours.** The app talks straight to your provider, not through us. Only while you set up with a phone, what you
   fill in is on our website for a moment, until the app has fetched it. No ads.
 - **PIN** for groups that are not for everyone, and a **sleep timer**.
-- **Home Assistant** (from 0.6.13, with the Ultimate IPTV add-on, not needed): start a channel or movie from an automation or by voice, and see what is on.
+- **Home Assistant** (with the Ultimate IPTV add-on, not needed): start a channel or movie from an automation or by voice, and see what is on.
 
 ## Install
 
