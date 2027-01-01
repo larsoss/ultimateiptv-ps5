@@ -27,7 +27,9 @@ std::string homeAddress(std::string a) {
 }
 
 std::string findHome(const std::string& own, int port, const std::atomic<bool>* stop) {
-    for (auto& h : openPorts(homeHosts(own), port, 700, stop)) {
+    // first the own network, then the usual ones: a router can keep the console and the rest of the house apart
+    std::vector<std::string> nets{ own }; if (own.rfind("127.", 0)) for (const char* n : { "192.168.1.0", "192.168.0.0", "192.168.2.0", "192.168.178.0" }) if (own.substr(0, own.rfind('.')) != std::string(n).substr(0, std::string(n).rfind('.'))) nets.push_back(n);
+    for (auto& net : nets) for (auto& h : openPorts(homeHosts(net), port, 700, stop)) {
         const std::string at = "http://" + h + ":" + std::to_string(port); auto a = httpAsk({ "GET", at + "/status", "", {} }, 4, stop); Json j;
         if (a.ok() && Json::parse(a.body, j) && j.str("app") == "ultimateiptv") return at;
     }
