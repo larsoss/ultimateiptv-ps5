@@ -9,6 +9,7 @@
 #include "core/trakt.hpp"
 #include "core/usage.hpp"
 #include "core/up-next.hpp"
+#include "core/credits.hpp"
 #include "core/phone.hpp"
 #include "core/provider.hpp"
 #include "media/player.hpp"
@@ -249,7 +250,7 @@ public:
     double place() const { return player.position() + shift; }
     void sleepIn(int minutes) { loud(); sleepAt = minutes ? SDL_GetTicks() + (Uint32)minutes * 60000u : 0; if (minutes && !sleepAt) sleepAt = 1; }
     void start(const Play& p, const std::string& language, bool same = false) {
-        shift = 0; if (!same) alone = 0; asking = false; if (p.id != play.id) noCard = false;
+        shift = 0; if (!same) alone = 0; asking = false; if (p.id != play.id) { noCard = false; seenCredits = 0; credits.reset(); }
         tell(Trakt::Stop); if (!same) wish = { prefs.audio, prefs.automatic ? "" : "off" };
         if (auto* c = choices.find(trackKey(p))) { if (!c->audio.empty()) wish.audio = c->audio; if (!c->subtitle.empty() && c->subtitle != "off") wish.subtitle = c->subtitle; }      // off is for this time; the setting decides the next
         onTracks = false;
@@ -370,11 +371,16 @@ private:
     void answer(int i) {
         if (i == 0) { Play p; if (!asking) onByHand(); if (app.nextEpisode(p)) start(p, lang, true); else stop(); return; }
         if (asking) { stop(); return; }
-        if (moments.learned(play.series)) { moments.forget(play.series); writeFile(folder() + "/next.json", moments.save()); }       // too early for this series
+        if (!seenCredits && moments.learned(play.series)) { moments.forget(play.series); writeFile(folder() + "/next.json", moments.save()); }       // too early for this series
         noCard = true;
     }
     void drawCard(Uint32, double pos, double dur, bool low, bool runs, bool busyWithSleep) {
-        Play n; double left = dur - pos, lead = moments.lead(play.series, dur); bool was = onCard;
+        Play n; double left = dur - pos, lead = std::max(seenCredits, moments.lead(play.series, dur)); bool was = onCard; const Uint32 t = SDL_GetTicks();
+        // the last part of an episode: once a second, are the credits there?
+        if (picture && runs && !asking && !noCard && seenCredits <= 0 && !play.live && !play.series.empty() && dur > 0 && left > lead && left <= std::min(480.0, dur / 5) && t - lookedAt >= 1000 && std::abs(left - lookedLeft) >= .4) {
+            if (std::abs(left - lookedLeft) > 6) credits.reset();
+            lookedAt = t; lookedLeft = left; if (credits.look(Credits::grey(picture->px.data()))) { seenCredits = lead = left; LOG("credits seen, %d s before the end", (int)left); }
+        }
         onCard = asking || (runs && !noCard && !play.live && play.archive.empty() && !play.series.empty() && dur > 0 && left > 0 && left <= lead && jump < 0 && !tracks && !failed && !busyWithSleep); if (onCard) onCard = app.afterThis(n);
         if (!onCard) { changed |= card.hide(); return; }
         if (!was && !asking) cardAt = 0;
@@ -456,7 +462,7 @@ private:
         for (int i = 0; i < (int)ids.size(); i++) if (ids[i].first == kind || (kind == 2 && ids[i].first == 4)) list.lines[i].on = i == list.at;
     }
     static std::string trackKey(const Play& p) { return p.live ? "c" + p.url : !p.series.empty() ? "s" + p.series : "m" + p.id; }
-    Choices choices; Moments moments; bool onCard = false, noCard = false, asking = false, onPicture = false; int cardAt = 0, cardTop = 760, alone = 0; Uint32 askedAt = 0;       // alone: episodes in a row that nobody touched a button for
+    Choices choices; Moments moments; Credits credits; double seenCredits = 0, lookedLeft = -1; Uint32 lookedAt = 0; bool onCard = false, noCard = false, asking = false, onPicture = false; int cardAt = 0, cardTop = 760, alone = 0; Uint32 askedAt = 0;       // alone: episodes in a row that nobody touched a button for
     struct Online { std::vector<FoundSubtitle> list; std::vector<Cue> cues; std::string lang, error; long long file = 0; int offset = 0; bool busy = false, searched = false; } online;
     Prefs& prefs; Later& later; Worker& web; int turn = 0, told = -1; double lastPos = 0, lastDur = 0; Uint32 onlineAt = 0, sleepAt = 0; bool askedOnline = true; double shift = 0;
     App& app; Pictures& pictures; bool blueFirst; Player player; Layer bar, busy, menu, toast, sub, card; std::string said; Uint32 saidUntil = 0; Player::Wish wish; Play play; std::string lang;

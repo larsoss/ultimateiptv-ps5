@@ -14,6 +14,7 @@
 #include "core/srt.hpp"
 #include "core/text.hpp"
 #include "core/up-next.hpp"
+#include "core/credits.hpp"
 #include "ui/app.hpp"
 #include <cstdio>
 using namespace ui4;
@@ -68,6 +69,9 @@ int main() {
     h.setPosition("zap", 5, 2700, 500); CHECK(h.progress("zap") == 0); History h2; CHECK(h2.load(h.save()) && h2.seen("e3") && h2.lastWatched(s) == 400); CHECK(!h2.load("kapot"));
     { Moments m; CHECK(m.lead("dark", 2700) == 30 && m.lead("dark", 80) == 10 && !m.learn("dark", 700, 2700) && !m.learn("dark", 20, 2700)); CHECK(m.learn("dark", 80, 2700) && m.lead("dark", 2700) == 83 && m.lead("other", 2700) == 30);
       Moments n; n.load(m.save()); CHECK(n.learned("dark") && n.lead("dark", 2700) == 83 && m.save().find("dark") == std::string::npos); n.forget("dark"); CHECK(n.lead("dark", 2700) == 30); n.load("kapot"); CHECK(!n.learned("dark")); }
+    { std::vector<uint8_t> b((size_t)Credits::W * Credits::H, 0), t = b, film((size_t)Credits::W * Credits::H, 90); for (int y = 40; y < 100; y += 6) for (int x = 60; x < 190; x += 3) t[(size_t)y * Credits::W + x] = 200;
+      CHECK(Credits::judge(b) == 0 && Credits::judge(t) == 1 && Credits::judge(film) == -1); auto moon = b; for (int y = 20; y < 40; y++) for (int x = 20; x < 40; x++) moon[(size_t)y * Credits::W + x] = 230; CHECK(Credits::judge(moon) == -1);
+      Credits c; for (int i = 0; i < 4; i++) CHECK(!c.look(t)); c.look(film); CHECK(!c.look(t) && !c.look(t) && !c.look(b)); bool on = false; for (int i = 0; i < 3; i++) on = c.look(t); CHECK(on); }
     // Trakt
     CHECK(base64url(sha256("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")) == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"); CHECK(isoTime("2026-12-27T13:00:00.000Z") == 1798376400);
     auto T = [](const char* s) { Title t = cleanTitle(s); return t.name + "|" + std::to_string(t.year); };

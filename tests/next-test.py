@@ -6,6 +6,11 @@ def check(c, m, extra=""):
 film = ["120.mkv"]
 for n in (120, 16): subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=s=640x360:r=25:d={n}", "-f", "lavfi", "-i", f"sine=440:d={n}", "-c:v", "libx264", "-preset", "veryfast", "-g", "25", "-c:a", "aac", f"{d}/{n}.mkv"], check=True)
 subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "gradients=s=640x360:c0=0x6b2d16:c1=0xe8772e:d=1", "-frames:v", "1", d + "/p.png"], check=True)
+from PIL import Image, ImageDraw, ImageFont          # an episode with credits: names on black in the last 38 seconds
+fonts = [f for f in ("/usr/share/fonts/opentype/inter/Inter-Bold.otf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf") if os.path.exists(f)]
+for i in range(13):
+    im = Image.new("RGB", (1280, 720)); ImageDraw.Draw(im).multiline_text((640, 360), f"Producer {i}\nSOMEBODY SURNAME\nAssistant {i}\nANOTHER PERSON", font=ImageFont.truetype(fonts[0], 30), fill="white", anchor="mm", align="center"); im.save(f"{d}/c{i:02d}.png")
+subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=25:d=162", "-framerate", "1/3", "-i", d + "/c%02d.png", "-f", "lavfi", "-i", "sine=440:d=200", "-filter_complex", "[1:v]fps=25,format=yuv420p,setsar=1[c];[0:v]format=yuv420p,setsar=1[a];[a][c]concat=n=2:v=1[v]", "-map", "[v]", "-map", "2:a", "-t", "200", "-c:v", "libx264", "-preset", "ultrafast", "-g", "25", "-c:a", "aac", d + "/200.mkv"], check=True)
 class H(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     def log_message(self, *a): pass
@@ -71,6 +76,10 @@ for n in (2, 3, 4): ok = go(n, 40); check(ok, f"by itself: {n}", at())
 check(until(lambda: "still watching?" in log(), 40) and at() == 4, "after four: are you still watching?", at()); time.sleep(.5); check(card("ask") == 0, "the question is there"); keys("d"); check(card() == 0, "another button: it stays"); keys("o"); check(go(5), "keep watching: 5", at())
 time.sleep(1); keys("b", .6); keys("bbb", .4)
 keys("m", .4); pic("settings"); p.send_signal(signal.SIGTERM); p.wait(10)
+# the credits are recognised
+for f in ("history.json", "next.json"): os.path.exists(d + "/" + f) and os.remove(d + "/" + f)
+opened.clear(); film[0] = "200.mkv"; n = log().count("1 series"); p = start(); until(lambda: log().count("1 series") > n); time.sleep(.6); series(); until(lambda: at() == 1); time.sleep(1); end(4); check(card() is None and "credits seen" not in log(), "45 s before the end: still the film")
+check(until(lambda: "credits seen" in log(), 20), "the credits are seen"); m = re.search(r"credits seen, (\d+) s", log()); check(m and 28 <= int(m[1]) <= 36, "some seconds after they began", m and m[1]); time.sleep(.6); check(card("credits") == 0, "the card is there at once"); keys("o"); check(go(2) and not learned(), "on to episode 2, nothing to learn"); p.send_signal(signal.SIGTERM); p.wait(10)
 # off
 j = json.load(open(d + "/prefs.json")); check(j.get("goOn") == 1, "the setting is on by itself"); j["goOn"] = 0; json.dump(j, open(d + "/prefs.json", "w")); os.remove(d + "/history.json"); opened.clear(); film[0] = "120.mkv"
 p = start(); k = log().count("1 series"); until(lambda: log().count("1 series") > k - 0 and True, 3); time.sleep(1.5); series(); until(lambda: at() == 1); time.sleep(1.2); end(); check(card("off") == 0, "off: the card without a clock"); time.sleep(8); check(at() == 1 and card() is None, "off: back to the series", at())

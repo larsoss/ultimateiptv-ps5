@@ -4,7 +4,7 @@
 
 - Next episode: 30 seconds before the end a card comes up with the picture and the name of the next episode and the time that is left. Cross starts it,
   Circle takes the card away, and nothing of the episode is cut off. Who goes on earlier, while the credits run, gets the card at that moment with
-  this series from then on. After four episodes without a button the app asks whether you are still watching. Can be switched off in Settings,
+  this series from then on. The app also sees for itself that the credits run, and brings the card at once. After four episodes without a button the app asks whether you are still watching. Can be switched off in Settings,
   Display. "Next episode" is also in the menu with sound and subtitles.
 - Home Assistant, for who uses it: link the app in Settings, Home Assistant. The app finds the Ultimate IPTV add-on by itself and shows a code to
   confirm there. While the app is open you can start a channel, movie or episode from Home Assistant, pause, skip, set the volume and the sleep
