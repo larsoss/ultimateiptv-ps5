@@ -150,6 +150,10 @@ bool App::stepEpisode(int step, Play& out) {
     if (scr != Details || cur.series < 0 || episode + step < 0 || episode + step >= (int)lib.series[cur.series].episodes.size()) return false;
     episode += step; out = episodePlay(false); return true;
 }
+bool App::afterThis(Play& out) const {
+    if (scr != Details || cur.series < 0 || episode + 1 >= (int)lib.series[cur.series].episodes.size()) return false;
+    auto& s = lib.series[cur.series]; auto& e = s.episodes[episode + 1]; std::string name = episodeName(e.title, s.title); out = {}; out.id = e.id; out.title = name; out.sub = "S" + std::to_string(e.season) + " E" + std::to_string(e.number); out.logo = e.still.empty() ? s.poster : e.still; return true;
+}
 bool App::openTitle(bool series, int i, bool start, int season, int number, Play& out) {
     Tile x; (series ? x.series : x.movie) = i; if (scr == Options) scr = beforeOptions; reviewsOpen = pinOpen = false; openDetails(x, scr == Details ? back : scr);
     if (!series) { auto& m = lib.movies[i]; out = { m.id, m.title, m.url, start ? 0 : history.resumeAt(m.id), false, m.year ? std::to_string(m.year) : "", "", m.title, "", m.year, -1, 0, "", {} }; return true; }

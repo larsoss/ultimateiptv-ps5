@@ -1,5 +1,13 @@
 // The texts of the app in more languages, found by the English one: English, Portuguese (Brazil), Turkish, Arabic.
 static const char* const MORE_LANGUAGES[][4] = {
+    { "Are you still watching?", "Ainda está assistindo?", "Hâlâ izliyor musunuz?", "هل ما زلت تشاهد؟" },
+    { "Next episode", "Próximo episódio", "Sonraki bölüm", "الحلقة التالية" },
+    { "Next episode in ", "Próximo episódio em ", "Sonraki bölüm: ", "الحلقة التالية بعد " },
+    { "Keep watching", "Continuar", "İzlemeye devam", "متابعة المشاهدة" },
+    { "Play now", "Assistir agora", "Şimdi oynat", "شغّل الآن" },
+    { "Stop", "Parar", "Durdur", "إيقاف" },
+    { "Watch credits", "Ver créditos", "Jeneriği izle", "مشاهدة شارة النهاية" },
+    { "Start the next episode by itself", "Iniciar o próximo episódio sozinho", "Sonraki bölümü kendiliğinden başlat", "تشغيل الحلقة التالية تلقائيًا" },
     { "Sound and subtitles", "Áudio e legendas", "Ses ve altyazı", "الصوت والترجمة" },
     { "Sleep timer: ", "Timer: ", "Uyku zamanlayıcısı: ", "مؤقت النوم: " },
     { ". Press a button to keep watching", ". Aperte um botão para continuar assistindo", ". İzlemeye devam etmek için bir düğmeye basın", ". اضغط أي زر لمتابعة المشاهدة" },

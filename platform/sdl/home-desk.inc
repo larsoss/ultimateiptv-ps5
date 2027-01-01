@@ -142,8 +142,8 @@ private:
         else if (!on) why = "not_playing";
         else if (n == "pause") watching.setPause(true);
         else if (n == "play_pause" || n == "toggle") watching.setPause(std::string(watching.stateName()) != "paused");
-        else if (n == "next" || n == "channel_up" || n == "prev" || n == "previous" || n == "channel_down") { int d = n == "next" || n == "channel_up" ? 1 : -1; if (film ? app.stepEpisode(d, p) : app.zap(d, p)) start(p); else why = film ? "no_next_episode" : "not_playing"; }
-        else if (n == "next_episode" || n == "prev_episode" || n == "previous_episode") { bool f = n == "next_episode"; if (film && app.stepEpisode(f ? 1 : -1, p)) start(p); else why = f ? "no_next_episode" : "no_previous_episode"; }
+        else if (n == "next" || n == "channel_up" || n == "prev" || n == "previous" || n == "channel_down") { int d = n == "next" || n == "channel_up" ? 1 : -1; if (film && d > 0) watching.onByHand(); if (film ? app.stepEpisode(d, p) : app.zap(d, p)) start(p); else why = film ? "no_next_episode" : "not_playing"; }
+        else if (n == "next_episode" || n == "prev_episode" || n == "previous_episode") { bool f = n == "next_episode"; if (film && f) watching.onByHand(); if (film && app.stepEpisode(f ? 1 : -1, p)) start(p); else why = f ? "no_next_episode" : "no_previous_episode"; }
         else if (n == "from_start" || n == "restart") { if (!film) why = "no_archive"; else watching.jumpTo(0); }
         else if (n == "seek" || n == "seek_to") { if (!c.has || (n == "seek_to" && c.number < 0)) why = "bad_value"; else if (!watching.jumpTo(n == "seek" ? watching.place() + c.number : c.number)) why = "seek_unavailable"; }
         else if (n == "sleep") { if (!c.has || c.number < 0 || c.number > 1440) why = "bad_value"; else { watching.sleepIn((int)c.number); value = std::to_string((int)c.number); watching.tellPerson(L5("Slaaptimer", "Sleep timer", "Schlaftimer", "Minuteur de veille", "Temporizador") + ": " + (c.number > 0 ? value + L5(" minuten", " minutes", " Minuten", " minutes", " minutos") : L5("Uit", "Off", "Aus", "Désactivé", "No")), 4); } }

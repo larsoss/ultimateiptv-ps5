@@ -8,6 +8,7 @@
 #include "core/srt.hpp"
 #include "core/trakt.hpp"
 #include "core/usage.hpp"
+#include "core/up-next.hpp"
 #include "core/phone.hpp"
 #include "core/provider.hpp"
 #include "media/player.hpp"
@@ -115,17 +116,17 @@ static std::string say(const std::string& lang, const char* nl, const char* en, 
 
 /** What was chosen in Settings. */
 struct Prefs {
-    std::string audio, subtitle, last, offered; bool automatic = true, box = false, clock = true, startLast = false; int size = 1, hours = 0, name = -1, worked = 0; bool told = false; GroupFilter live, films; std::string pin;       // pin: its hash. languages; empty: the original sound, the language of the app
+    std::string audio, subtitle, last, offered; bool automatic = true, box = false, clock = true, startLast = false, goOn = true; int size = 1, hours = 0, name = -1, worked = 0; bool told = false; GroupFilter live, films; std::string pin;       // pin: its hash. languages; empty: the original sound, the language of the app
     static constexpr int SIZES[3] = { 38, 46, 58 };
     void load() {
         Json j; if (!Json::parse(readFile(folder() + "/prefs.json"), j)) return;
-        audio = j.str("audio"); subtitle = j.str("subtitle"); last = j.str("last"); offered = j.str("offered"); automatic = j.num("automatic", 1); box = j.num("box"); clock = j.num("clock", 1); startLast = j.num("startLast"); size = std::clamp((int)j.num("size", 1), 0, 2); hours = std::clamp((int)j.num("hours"), -12, 14);
+        audio = j.str("audio"); subtitle = j.str("subtitle"); last = j.str("last"); offered = j.str("offered"); automatic = j.num("automatic", 1); box = j.num("box"); clock = j.num("clock", 1); startLast = j.num("startLast"); goOn = j.num("goOn", 1); size = std::clamp((int)j.num("size", 1), 0, 2); hours = std::clamp((int)j.num("hours"), -12, 14);
         name = std::clamp((int)j.num("name", -1), -1, Provider::NAMES - 1); worked = (int)j.num("worked"); told = j.num("told"); provider.choose(name, worked);
         live = GroupFilter::parse(j.str("live")); films = GroupFilter::parse(j.str("films")); for (auto& x : j["liveOff"].items) live.hide.insert(x.text); for (auto& x : j["filmsOff"].items) films.hide.insert(x.text); pin = j.str("pin"); for (auto& x : j["liveLock"].items) live.lock.insert(x.text); for (auto& x : j["filmsLock"].items) films.lock.insert(x.text); live.open = films.open = pin.empty();
     }
     void save() const {
         auto q = [](const std::string& x) { return Json::quote(x); }; auto list = [&](const std::set<std::string>& l) { std::string o = "["; for (auto& x : l) o += (o.size() > 1 ? "," : "") + q(x); return o + "]"; }; auto n = [](int x) { return std::to_string(x); };
-        writeFile(folder() + "/prefs.json", "{\"audio\":" + q(audio) + ",\"subtitle\":" + q(subtitle) + ",\"last\":" + q(last) + ",\"offered\":" + q(offered) + ",\"automatic\":" + n(automatic) + ",\"box\":" + n(box) + ",\"clock\":" + n(clock) + ",\"startLast\":" + n(startLast) + ",\"size\":" + n(size) + ",\"hours\":" + n(hours) + ",\"name\":" + n(name) + ",\"worked\":" + n(worked) + ",\"told\":" + n(told) + ",\"live\":" + q(live.text()) + ",\"films\":" + q(films.text()) + ",\"liveOff\":" + list(live.hide) + ",\"filmsOff\":" + list(films.hide) + ",\"pin\":" + q(pin) + ",\"liveLock\":" + list(live.lock) + ",\"filmsLock\":" + list(films.lock) + "}");
+        writeFile(folder() + "/prefs.json", "{\"audio\":" + q(audio) + ",\"subtitle\":" + q(subtitle) + ",\"last\":" + q(last) + ",\"offered\":" + q(offered) + ",\"automatic\":" + n(automatic) + ",\"box\":" + n(box) + ",\"clock\":" + n(clock) + ",\"startLast\":" + n(startLast) + ",\"goOn\":" + n(goOn) + ",\"size\":" + n(size) + ",\"hours\":" + n(hours) + ",\"name\":" + n(name) + ",\"worked\":" + n(worked) + ",\"told\":" + n(told) + ",\"live\":" + q(live.text()) + ",\"films\":" + q(films.text()) + ",\"liveOff\":" + list(live.hide) + ",\"filmsOff\":" + list(films.hide) + ",\"pin\":" + q(pin) + ",\"liveLock\":" + list(live.lock) + ",\"filmsLock\":" + list(films.lock) + "}");
     }
     std::string subtitleLang(const std::string& app) const { return subtitle.empty() ? app : subtitle; }
 };
@@ -225,24 +226,30 @@ private:
 /** Watching: what the buttons do, and what lies over the picture. */
 class Watching {
 public:
-    Watching(App& a, Pictures& p, Fonts& f, bool blueFirst, Prefs& prefs, Later& later, Worker& web) : prefs(prefs), later(later), web(web), app(a), pictures(p), blueFirst(blueFirst), player(blueFirst, [](const std::string& s) { LOG("player: %s", s.c_str()); }), bar(0, 780, 1920, 300, f), busy(510, 400, 900, 260, f), menu(1260, 90, 640, 900, f), toast(1200, 30, 700, 260, f), sub(0, 720, 1920, 340, f) { choices.load(); }
+    Watching(App& a, Pictures& p, Fonts& f, bool blueFirst, Prefs& prefs, Later& later, Worker& web) : prefs(prefs), later(later), web(web), app(a), pictures(p), blueFirst(blueFirst), player(blueFirst, [](const std::string& s) { LOG("player: %s", s.c_str()); }), bar(0, 780, 1920, 300, f), busy(510, 400, 900, 260, f), menu(1260, 90, 640, 900, f), toast(1200, 30, 700, 260, f), sub(0, 720, 1920, 340, f), card(1160, 760, 720, 290, f) { choices.load(); moments.load(readFile(folder() + "/next.json")); }
     std::function<void(Trakt::Action, const Title&, double)> scrobble; std::string osKey;
     bool on() const { return playing; }
     bool running() const { return playing && player.state() == Player::Playing; }
     // ---- from outside: Home Assistant
     const Play& now() const { return play; }
-    const char* stateName() const { if (!playing) return "stopped"; auto s = player.state(); return s == Player::Playing ? "playing" : s == Player::Paused ? "paused" : s == Player::Failed || s == Player::Ended ? "stopped" : "buffering"; }
-    void setPause(bool on) { if (!playing || on == (player.state() == Player::Paused)) return; player.pause(on); if (on) remember(); barUntil = SDL_GetTicks() + 5000; changed = true; }
-    bool jumpTo(double sec) { if (!playing || (play.live && play.archive.empty()) || length() <= 0) return false; jump = std::clamp(sec, 0.0, std::max(0.0, length() - 5)); jumpAt = SDL_GetTicks(); barUntil = jumpAt + 4000; return true; }
+    const char* stateName() const { if (!playing) return "stopped"; if (asking) return "paused"; auto s = player.state(); return s == Player::Playing ? "playing" : s == Player::Paused ? "paused" : s == Player::Failed || s == Player::Ended ? "stopped" : "buffering"; }
+    void setPause(bool on) { alone = 0; if (!playing || asking || on == (player.state() == Player::Paused)) return; player.pause(on); if (on) remember(); barUntil = SDL_GetTicks() + 5000; changed = true; }
+    bool jumpTo(double sec) { alone = 0; if (!playing || asking || (play.live && play.archive.empty()) || length() <= 0) return false; jump = std::clamp(sec, 0.0, std::max(0.0, length() - 5)); jumpAt = SDL_GetTicks(); barUntil = jumpAt + 4000; return true; }
     int volume = 100; bool muted = false; void loud(float part = 1) { player.volume(muted ? 0 : part * (float)volume / 100); }
     long long sleepUntil() const { return sleepAt ? clock() + (int)(sleepAt - SDL_GetTicks()) / 1000 : 0; }
     void tellPerson(std::string text, int seconds) { said = std::move(text); saidUntil = SDL_GetTicks() + (Uint32)seconds * 1000u; changed = true; }
+    /** Somebody goes to the next episode (before the change): remember the moment, and with the credits on this one has been seen. */
+    void onByHand() {
+        Play n; double d = length(), left = d - place(); alone = 0; if (!playing || asking || play.series.empty() || !app.afterThis(n)) return;
+        if (!onCard && moments.learn(play.series, left, d)) { writeFile(folder() + "/next.json", moments.save()); LOG("next episode: from now on %d s before the end", (int)moments.lead(play.series, d)); }
+        if (Moments::late(left, d)) finish(d); else remember();
+    }
     const Layer* pointer = nullptr; void touch() { changed = true; }
     double length() const { return play.archive.empty() ? player.duration() : (double)(play.program.end - play.program.start); }
     double place() const { return player.position() + shift; }
     void sleepIn(int minutes) { loud(); sleepAt = minutes ? SDL_GetTicks() + (Uint32)minutes * 60000u : 0; if (minutes && !sleepAt) sleepAt = 1; }
     void start(const Play& p, const std::string& language, bool same = false) {
-        shift = 0;
+        shift = 0; if (!same) alone = 0; asking = false; if (p.id != play.id) noCard = false;
         tell(Trakt::Stop); if (!same) wish = { prefs.audio, prefs.automatic ? "" : "off" };
         if (auto* c = choices.find(trackKey(p))) { if (!c->audio.empty()) wish.audio = c->audio; if (!c->subtitle.empty() && c->subtitle != "off") wish.subtitle = c->subtitle; }      // off is for this time; the setting decides the next
         onTracks = false;
@@ -250,9 +257,10 @@ public:
         lang = language; play = p; playing = true; picture = nullptr; changed = true; tracks = false; failed = false; jump = -1; saved = SDL_GetTicks(); barUntil = SDL_GetTicks() + 5000; begun = SDL_GetTicks();
         LOG("play %s%s", p.live ? "channel" : "title", p.from > 0 ? ", continued" : ""); if (p.live && p.archive.empty() && prefs.last != p.url) { prefs.last = p.url; prefs.save(); } std::string url = p.archive.empty() ? p.url : archiveUrl(p.archive, p.program, 0); player.open(url, p.archive.empty() ? p.from : 0, p.live, wish, prefs.subtitleLang(language));
     }
-    void stop() { if (!playing) return; remember(); tell(Trakt::Stop); turn++; player.close(); playing = false; picture = nullptr; for (Layer* l : { &bar, &busy, &menu, &toast, &sub }) l->hide(); app.refresh(); }
+    void stop() { if (!playing) return; remember(); tell(Trakt::Stop); turn++; player.close(); playing = false; picture = nullptr; for (Layer* l : { &bar, &busy, &menu, &toast, &sub, &card }) l->hide(); asking = onCard = false; alone = 0; app.refresh(); }
     void key(Key k) {
         Uint32 now = SDL_GetTicks(); bool shown = (Sint32)(barUntil - now) > 0; changed = true;
+        alone = 0; bool fromPicture = std::exchange(onPicture, false);
         if (muted) { muted = false; loud(); }                                                                          // somebody with the controller wants to hear it
         if (sleepAt && (Sint32)(sleepAt - now) < 60000) { sleepIn(0); return; }                                      // the last minute: any button keeps it on
         if (tracks) {
@@ -263,6 +271,12 @@ public:
             if (k == Key::Ok) pick();
             return;
         }
+        if (onCard && !fromPicture) {
+            if (k == Key::Ok) { answer(cardAt); return; }
+            if (k == Key::Back) { answer(1); return; }
+            if (k == Key::Left || k == Key::Right) { int to = k == Key::Right; if (asking || cardAt != to) { cardAt = to; return; } }
+        }
+        if (asking) return;
         if (!shown && player.state() != Player::Paused) onTracks = false;
         if (onTracks) {                                                                                                 // on the button "Sound and subtitles"
             if (k == Key::Ok) { onTracks = false; openTracks(); return; }
@@ -293,12 +307,14 @@ public:
             if (in && !list.lines[i].head) { list.at = i; if (click) { if (ids[i].first == 5) key(x < 1580 ? Key::Left : Key::Right); else pick(); } } else if (click && !in) tracks = false;
             return;
         }
+        if (onCard && x >= 1204 && x < 1836 && y >= cardTop + 176 && y < cardTop + 236) { cardAt = x >= 1527; if (click) { alone = 0; answer(cardAt); } return; }
+        if (asking) return;
         barUntil = now + 4000; if (!click) return;
         bool vod = length() > 0; float ty = vod ? 120.f : 140.f;
         if (failed) { key(Key::Ok); return; }
         if (shown && x >= 1280 && x < 1660 && y >= 780 + ty - 42 && y < 780 + ty + 14) { openTracks(); return; }
         if (shown && vod && x >= 240 && x < 1680 && y >= 970 && y < 1035) { jump = std::clamp((x - 250) / 1420., 0., 1.) * (length() - 5); jumpAt = now; return; }
-        if (vod) key(Key::Ok);
+        if (vod) { onPicture = true; key(Key::Ok); }                                                                    // not for the card
     }
     /** Puts the picture together. False: nothing new to show. */
     bool draw(uint32_t* out, int pitch) {
@@ -309,7 +325,12 @@ public:
         if (sleepAt) { int left = (int)(sleepAt - now); if (left <= 0) { sleepIn(0); LOG("sleep timer"); stop(); return false; } if (left < 60000) loud((float)left / 60000); }
         if (st == Player::Failed && !failed) { failed = true; changed = true; }
         if (st == Player::Ended && !play.archive.empty()) { stop(); return false; }
-        if (st == Player::Ended) { app.history.setPosition(play.id, dur > 0 ? dur : 1, dur > 0 ? dur : 1, clock()); follow(); save(); lastPos = lastDur; Play p; if (app.nextEpisode(p)) start(p, lang, true); else { player.close(); stop(); } return false; }
+        if (st == Player::Ended && !asking) {
+            finish(dur > 0 ? dur : 1); Play p;
+            if (!play.series.empty() && prefs.goOn && alone >= Moments::ASK_AFTER && app.afterThis(p)) { LOG("still watching?"); tell(Trakt::Stop); asking = true; askedAt = now; cardAt = 0; player.close(); changed = true; }
+            else if (prefs.goOn && app.nextEpisode(p)) { int n = alone + 1; start(p, lang, true); alone = n; return false; } else { player.close(); stop(); return false; }
+        }
+        if (asking && now - askedAt > 5 * 60000) { stop(); return false; }
         if (now - saved > 15000 && st == Player::Playing) remember();
 #ifdef __PROSPERO__
         if (now - tick > 20000) { tick = now; if (st == Player::Playing) sceSystemServicePowerTick(); }         // no screen saver while watching
@@ -317,7 +338,7 @@ public:
         if (dur > 0 && st != Player::Failed) { lastPos = pos; lastDur = dur; }
         if (st == Player::Playing) tell(Trakt::Start); else if (st == Player::Paused) tell(Trakt::Pause);
         if (!askedOnline && picture && (Sint32)(now - onlineAt) > 0) { askedOnline = true; if (!play.live && wish.subtitle.empty() && !osKey.empty() && player.subtitleTrack() < 0 && audioLang() != prefs.subtitleLang(lang)) search(true); }
-        bool nl = lang == "nl", wait = !failed && (st == Player::Opening || st == Player::Buffering) && now - lastPlaying > 500; if (st == Player::Playing || st == Player::Paused) lastPlaying = now;
+        bool nl = lang == "nl", wait = !failed && !asking && (st == Player::Opening || st == Player::Buffering) && now - lastPlaying > 500; if (st == Player::Playing || st == Player::Paused) lastPlaying = now;
         Osd o; o.lang = lang; o.title = play.title; o.sub = play.sub; o.live = play.live; o.dur = dur; o.pos = jump >= 0 ? jump : pos; o.paused = st == Player::Paused; o.busy = wait; o.tracks = L5("Geluid en ondertitels", "Sound and subtitles", "Ton und Untertitel", "Son et sous-titres", "Sonido y subtítulos"); o.spin = (int)(now / 90 % 12);
         std::time_t t = std::time(nullptr); std::tm l{}; localtime_r(&t, &l); char c[8]; std::snprintf(c, sizeof c, "%02d:%02d", (l.tm_hour + prefs.hours + 24) % 24, l.tm_min); if (prefs.clock) o.clock = c;
         if (!play.logo.empty()) o.logo = pictures.get(play.logo);
@@ -326,7 +347,8 @@ public:
         if (failed) { int h = player.httpStatus(); o.message = nl ? (play.live ? "Deze zender doet het nu niet" : "Afspelen lukt nu niet") : (play.live ? "This channel does not work right now" : "This does not play right now"); if (h) o.message += " (" + std::to_string(h) + ")"; }
         else if (asleep < 60) o.message = L5("Slaaptimer: nog ", "Sleep timer: ", "Einschlafen in ", "Veille dans ", "Se apaga en ") + std::to_string(asleep) + " s" + L5(". Druk op een knop om door te kijken", ". Press a button to keep watching", ". Taste drücken, um weiterzusehen", ". Appuie sur un bouton pour continuer", ". Pulsa un botón para seguir");
         if (onTracks && !tracks && (Sint32)(barUntil - now) <= 0 && !o.paused) onTracks = false;
-        o.onTracks = onTracks; bool showBar = (Sint32)(barUntil - now) > 0 || o.paused || jump >= 0 || failed || !picture;
+        o.onTracks = onTracks; bool showBar = !asking && ((Sint32)(barUntil - now) > 0 || o.paused || jump >= 0 || failed || !picture);
+        drawCard(now, pos, dur, showBar, st == Player::Playing || st == Player::Paused || st == Player::Buffering, asleep < 60);
         if (showBar) changed |= bar.update(o.title + "|" + o.sub + "|" + o.clock + "|" + timeText(o.pos) + "|" + timeText(o.dur) + (o.paused ? "p" : "") + (o.logo ? "l" : "") + (o.onTracks ? "t" : "") + std::to_string((int)(o.on * 200)), [&](Canvas& v) { drawBar(v, o); }); else changed |= bar.hide();
         if (wait || !o.message.empty()) changed |= busy.update(o.message + std::to_string(wait ? o.spin : -1), [&](Canvas& v) { drawBusy(v, o); }); else changed |= busy.hide();
         if (tracks) { list.show(); std::string k = std::to_string(list.at) + "/" + std::to_string(list.first); for (auto& x : list.lines) k += "|" + x.text + (x.on ? "*" : ""); changed |= menu.update(k, [&](Canvas& v) { drawTracks(v, list); }); } else changed |= menu.hide();
@@ -337,12 +359,33 @@ public:
         changed = false;
         for (int y = 0; y < 1080; y++) if (picture) std::memcpy(out + (size_t)y * pitch, picture->px.data() + (size_t)y * 1920, 1920 * 4); else std::fill_n(out + (size_t)y * pitch, 1920, 0xFF000000u);
         for (auto& i : images) overlay(out, pitch, blueFirst, i->px.data(), i->x, i->y, i->w, i->h);
-        sub.move(showBar && !play.live ? 460 : showBar ? 480 : 720); sub.over(out, pitch, blueFirst); bar.over(out, pitch, blueFirst); busy.over(out, pitch, blueFirst); menu.over(out, pitch, blueFirst); toast.over(out, pitch, blueFirst); if (pointer) pointer->over(out, pitch, blueFirst);
+        sub.move(showBar && !play.live ? 460 : showBar ? 480 : 720); sub.over(out, pitch, blueFirst); bar.over(out, pitch, blueFirst); card.over(out, pitch, blueFirst); busy.over(out, pitch, blueFirst); menu.over(out, pitch, blueFirst); toast.over(out, pitch, blueFirst); if (pointer) pointer->over(out, pitch, blueFirst);
         return true;
     }
 private:
     static long long clock() { return (long long)std::time(nullptr); }
     std::string hm(long long t) const { std::time_t n = (std::time_t)t + prefs.hours * 3600; std::tm l{}; localtime_r(&n, &l); char b[8]; std::snprintf(b, sizeof b, "%02d:%02d", l.tm_hour, l.tm_min); return b; }
+    void finish(double d) { app.history.setPosition(play.id, d, d, clock()); follow(); save(); lastPos = lastDur; }
+    /** What is chosen on the card: 0 go on, 1 stay (or stop, when it asks). */
+    void answer(int i) {
+        if (i == 0) { Play p; if (!asking) onByHand(); if (app.nextEpisode(p)) start(p, lang, true); else stop(); return; }
+        if (asking) { stop(); return; }
+        if (moments.learned(play.series)) { moments.forget(play.series); writeFile(folder() + "/next.json", moments.save()); }       // too early for this series
+        noCard = true;
+    }
+    void drawCard(Uint32, double pos, double dur, bool low, bool runs, bool busyWithSleep) {
+        Play n; double left = dur - pos, lead = moments.lead(play.series, dur); bool was = onCard;
+        onCard = asking || (runs && !noCard && !play.live && play.archive.empty() && !play.series.empty() && dur > 0 && left > 0 && left <= lead && jump < 0 && !tracks && !failed && !busyWithSleep); if (onCard) onCard = app.afterThis(n);
+        if (!onCard) { changed |= card.hide(); return; }
+        if (!was && !asking) cardAt = 0;
+        int s = (int)std::ceil(left); NextCard c; c.number = n.sub; c.title = n.title; c.at = cardAt; if (!n.logo.empty()) c.picture = pictures.get(n.logo); c.done = asking || !prefs.goOn ? 0 : (float)std::clamp(1 - left / lead, 0.0, 1.0);
+        c.when = asking ? L5("Kijk je nog?", "Are you still watching?", "Schaust du noch?", "Tu regardes toujours ?", "¿Sigues viendo?") : !prefs.goOn ? L5("Volgende aflevering", "Next episode", "Nächste Folge", "Épisode suivant", "Siguiente episodio")
+            : L5("Volgende aflevering over ", "Next episode in ", "Nächste Folge in ", "Épisode suivant dans ", "Siguiente episodio en ") + (s < 60 ? std::to_string(s) + " s" : timeText(s));
+        c.yes = asking ? L5("Verder kijken", "Keep watching", "Weiterschauen", "Continuer", "Seguir viendo") : L5("Nu afspelen", "Play now", "Jetzt abspielen", "Lire maintenant", "Ver ahora");
+        c.no = asking ? L5("Stoppen", "Stop", "Beenden", "Arrêter", "Parar") : L5("Aftiteling kijken", "Watch credits", "Abspann ansehen", "Voir le générique", "Ver créditos");
+        int top = low ? 540 : 760; if (top != cardTop) { cardTop = top; card.move(top); changed = true; }
+        changed |= card.update(c.when + "|" + c.title + "|" + c.number + (c.picture ? "p" : "") + std::to_string(c.at) + "|" + std::to_string((int)(c.done * 314)), [&](Canvas& v) { drawNext(v, c); });
+    }
     void commit() {
         if (!play.archive.empty()) { shift = std::floor(jump / 60) * 60; player.open(archiveUrl(play.archive, play.program, (int)(shift / 60)), 0, false, wish, prefs.subtitleLang(lang)); jump = -1; barUntil = SDL_GetTicks() + 3000; return; }       // the server cuts it per minute
         player.seek(jump); if (player.state() == Player::Paused) player.pause(false); jump = -1; barUntil = SDL_GetTicks() + 3000; }
@@ -376,7 +419,8 @@ private:
         auto a = player.audioTracks(), s = player.subtitleTracks(); int as = player.audioTrack(), ss = online.file ? -2 : player.subtitleTrack(); int was = tracks ? list.at : -1; if (!tracks) allOf[0] = allOf[1] = false; list = {}; ids.clear();
         auto add = [&](std::string t, bool head, bool on, int kind, int id) { list.lines.push_back({ std::move(t), head, on }); ids.push_back({ kind, id }); };
         auto name = [&](const Track& t, int n) { std::string l = languageName(t.lang); if (l.empty()) l = L5("Spoor ", "Track ", "Spur ", "Piste ", "Pista ") + std::to_string(n); return t.name.empty() || t.name == l ? l : l + " · " + t.name; };
-        add(L5("Geluid", "Sound", "Ton", "Son", "Sonido"), true, false, 0, 0); 
+        Play after; if (!play.live && !play.series.empty() && app.afterThis(after)) add(L5("Volgende aflevering", "Next episode", "Nächste Folge", "Épisode suivant", "Siguiente episodio"), false, false, 9, 0);
+        int top = (int)list.lines.size(); add(L5("Geluid", "Sound", "Ton", "Son", "Sonido"), true, false, 0, 0); 
         // files with dozens of languages: the ones for you first, the rest behind "More"
         auto tracksOf = [&](const std::vector<Track>& l, int now, const std::string& own, int kind) {
             std::vector<std::pair<std::string, std::string>> x; int chosen = -1; for (auto& t : l) { if (t.index == now) chosen = (int)x.size(); x.push_back({ t.lang, t.name }); }
@@ -396,12 +440,13 @@ private:
             if (online.file) add(offsetText(), false, false, 5, 0);
         }
         add(L5("Slaaptimer", "Sleep timer", "Schlaftimer", "Minuteur de veille", "Temporizador"), true, false, 0, 0); int left = sleepAt ? ((int)(sleepAt - SDL_GetTicks()) + 59999) / 60000 : 0; add(L5("Uit", "Off", "Aus", "Désactivé", "No"), false, !sleepAt, 7, 0); for (int n : { 15, 30, 45, 60, 90, 120 }) { bool on = sleepAt && left <= n && left > (n <= 60 ? n - 15 : n - 30); add(std::to_string(on ? left : n) + L5(" minuten", " minutes", " Minuten", " minutes", " minutos"), false, on, 7, n); }
-        list.at = a.empty() ? 2 : 1; for (int i = 0; i < (int)list.lines.size(); i++) if (list.lines[i].on) { list.at = i; break; }
+        list.at = top + (a.empty() ? 2 : 1); for (int i = 0; i < (int)list.lines.size(); i++) if (list.lines[i].on) { list.at = i; break; }
         if (was >= 0) { was = std::min(was, (int)list.lines.size() - 1); if (!list.lines[was].head) list.at = was; }
         tracks = true; barUntil = SDL_GetTicks();
     }
     void pick() {
         auto [kind, id] = ids[list.at]; auto langOf = [&](const std::vector<Track>& l, int i) { for (auto& t : l) if (t.index == i) return t.lang; return std::string(); };
+        if (kind == 9) { tracks = false; answer(0); return; }
         if (kind == 7) { sleepIn(id); openTracks(); return; }
         if (kind == 8) { allOf[id - 1] = true; openTracks(); return; }
         if (kind == 3) { search(true); openTracks(); return; }
@@ -411,10 +456,10 @@ private:
         for (int i = 0; i < (int)ids.size(); i++) if (ids[i].first == kind || (kind == 2 && ids[i].first == 4)) list.lines[i].on = i == list.at;
     }
     static std::string trackKey(const Play& p) { return p.live ? "c" + p.url : !p.series.empty() ? "s" + p.series : "m" + p.id; }
-    Choices choices;
+    Choices choices; Moments moments; bool onCard = false, noCard = false, asking = false, onPicture = false; int cardAt = 0, cardTop = 760, alone = 0; Uint32 askedAt = 0;       // alone: episodes in a row that nobody touched a button for
     struct Online { std::vector<FoundSubtitle> list; std::vector<Cue> cues; std::string lang, error; long long file = 0; int offset = 0; bool busy = false, searched = false; } online;
     Prefs& prefs; Later& later; Worker& web; int turn = 0, told = -1; double lastPos = 0, lastDur = 0; Uint32 onlineAt = 0, sleepAt = 0; bool askedOnline = true; double shift = 0;
-    App& app; Pictures& pictures; bool blueFirst; Player player; Layer bar, busy, menu, toast, sub; std::string said; Uint32 saidUntil = 0; Player::Wish wish; Play play; std::string lang;
+    App& app; Pictures& pictures; bool blueFirst; Player player; Layer bar, busy, menu, toast, sub, card; std::string said; Uint32 saidUntil = 0; Player::Wish wish; Play play; std::string lang;
     std::shared_ptr<Picture> picture; std::vector<std::shared_ptr<SubtitleImage>> shownImages; OsdMenu list; std::vector<std::pair<int, int>> ids;
     bool playing = false, changed = false, tracks = false, failed = false, onTracks = false, allOf[2] = {}; double jump = -1; int presses = 0; Uint32 jumpAt = 0, barUntil = 0, saved = 0, begun = 0, tick = 0, lastPlaying = 0;
 };
@@ -593,7 +638,8 @@ int main(int, char**) { STEP("main");
         if (!l.live.empty() || !l.movies.empty() || !l.series.empty()) p.status = count(l.live.size()) + L5(" zenders, ", " channels, ", " Sender, ", " chaînes, ", " canales, ") + count(l.movies.size()) + L5(" films en ", " movies and ", " Filme und ", " films et ", " películas y ") + count(l.series.size()) + L5(" series geladen", " series loaded", " Serien geladen", " séries chargés", " series cargadas");
         Section& w = v[1]; w.icon = 1; w.title = L5("Weergave", "Display", "Anzeige", "Affichage", "Pantalla"); char h[16]; std::snprintf(h, sizeof h, "%+d", prefs.hours);
         w.rows = { { "lang", L5("Taal van de app", "Language of the app", "Sprache der App", "Langue de l’app", "Idioma de la app"), languageName(lang), S::Cycle }, { "start", L5("Beginscherm", "Start screen", "Startbildschirm", "Écran d’accueil", "Pantalla de inicio"), prefs.startLast ? L5("Laatste zender", "Last channel", "Letzter Sender", "Dernière chaîne", "Último canal") : L5("Hoofdmenu", "Main menu", "Hauptmenü", "Menu principal", "Menú principal"), S::Cycle },
-            { "clock", L5("Klok", "Clock", "Uhr", "Horloge", "Reloj"), yes(prefs.clock), S::Cycle }, { "hours", L5("Tijdverschil", "Time difference", "Zeitverschiebung", "Décalage horaire", "Diferencia horaria"), prefs.hours ? h + L5(" u", " h", " Std.", " h", " h") : L5("geen", "none", "keine", "aucun", "ninguna"), S::Cycle } };
+            { "clock", L5("Klok", "Clock", "Uhr", "Horloge", "Reloj"), yes(prefs.clock), S::Cycle }, { "hours", L5("Tijdverschil", "Time difference", "Zeitverschiebung", "Décalage horaire", "Diferencia horaria"), prefs.hours ? h + L5(" u", " h", " Std.", " h", " h") : L5("geen", "none", "keine", "aucun", "ninguna"), S::Cycle },
+            { "goon", L5("Volgende aflevering vanzelf starten", "Start the next episode by itself", "Nächste Folge automatisch starten", "Lancer l’épisode suivant tout seul", "Iniciar solo el siguiente episodio"), yes(prefs.goOn), S::Cycle } };
         Section& s = v[2]; s.icon = 2; s.title = L5("Ondertitels", "Subtitles", "Untertitel", "Sous-titres", "Subtítulos");
         s.note = !watching->osKey.empty() ? L5("Zitten er geen ondertitels in de film, dan zoekt de app online bij OpenSubtitles.com.", "When a movie has no subtitles, the app looks for them on OpenSubtitles.com.", "Hat ein Film keine Untertitel, sucht die App online bei OpenSubtitles.com.", "Si un film n’a pas de sous-titres, l’app les cherche sur OpenSubtitles.com.", "Si una película no tiene subtítulos, la app los busca en OpenSubtitles.com.")
             : L5("De app gebruikt de ondertitels die in de film zitten. Online zoeken kan met een eigen sleutel van OpenSubtitles.com.", "The app uses the subtitles inside the movie. Searching online is possible with your own OpenSubtitles.com key.", "Die App nutzt die Untertitel im Film. Online suchen geht mit einem eigenen Schlüssel von OpenSubtitles.com.", "L’app utilise les sous-titres du film. La recherche en ligne est possible avec ta propre clé OpenSubtitles.com.", "La app usa los subtítulos de la película. Buscar en línea es posible con tu propia clave de OpenSubtitles.com.");
@@ -739,7 +785,7 @@ int main(int, char**) { STEP("main");
         else if (id == "livefrom" || id == "filmfrom") pickCountries(id == "livefrom"); else if (id == "livegroups" || id == "filmgroups") pickGroups(id == "livegroups");
         else if (id == "lang" && !dir) languages(id, L5("Taal van de app", "Language of the app", "Sprache der App", "Langue de l’app", "Idioma de la app"), APP, lang, "");
         else if (id == "lang") { int n = (int)APP.size(), at = (int)(std::find(APP.begin(), APP.end(), lang) - APP.begin()); { std::lock_guard l(m); account.lang = APP[(at + step + n) % n]; account.langChosen = true; saveAccount(account); } seeLicense(); }
-        else if (id == "start") prefs.startLast = !prefs.startLast; else if (id == "clock") prefs.clock = !prefs.clock; else if (id == "hours") prefs.hours = prefs.hours + step > 14 ? -12 : prefs.hours + step < -12 ? 14 : prefs.hours + step;
+        else if (id == "goon") prefs.goOn = !prefs.goOn; else if (id == "start") prefs.startLast = !prefs.startLast; else if (id == "clock") prefs.clock = !prefs.clock; else if (id == "hours") prefs.hours = prefs.hours + step > 14 ? -12 : prefs.hours + step < -12 ? 14 : prefs.hours + step;
         else if (id == "sublang") languages(id, L5("Taal van de ondertitels", "Language of the subtitles", "Sprache der Untertitel", "Langue des sous-titres", "Idioma de los subtítulos"), LANGS, prefs.subtitle, L5("Als de app", "Same as the app", "Wie die App", "Comme l’app", "Como la app"));
         else if (id == "audio") languages(id, L5("Taal van het geluid", "Language of the sound", "Sprache des Tons", "Langue du son", "Idioma del sonido"), LANGS, prefs.audio, L5("Zoals in de film", "As in the movie", "Wie im Film", "Comme dans le film", "Como en la película"));
         else if (id == "auto") prefs.automatic = !prefs.automatic; else if (id == "box") prefs.box = !prefs.box; else if (id == "size") prefs.size = (prefs.size + step + 3) % 3;

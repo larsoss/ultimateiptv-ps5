@@ -68,6 +68,7 @@ public:
     bool zap(int step, Play& out);                                               // the next or previous channel of this category
     bool nextEpisode(Play& out);                                                 // after the one that was playing
     bool stepEpisode(int step, Play& out);
+    bool afterThis(Play& out) const;                                            // the next one, without going there; out.logo: its picture
     /** A title by itself, as Home Assistant asks for it: opens its page, so everything after it works as usual. season -1, number 0: where the
         person was. False: that episode is not there. */
     bool openTitle(bool series, int index, bool fromStart, int season, int number, Play& out);

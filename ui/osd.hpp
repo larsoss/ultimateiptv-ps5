@@ -12,6 +12,8 @@ struct Osd {
     int spin = 0;                                                               // 0..11, for the circle
 };
 struct OsdMenu { struct Line { std::string text; bool head = false, on = false; }; std::vector<Line> lines; int at = 0, first = 0; static constexpr int SHOWN = 13; void show() { int n = (int)lines.size(); first = std::max(0, std::min(std::max(at - SHOWN + 1, std::min(first, at)), n - SHOWN)); } };
+/** The card for the next episode, near the end of this one. */
+struct NextCard { std::string when, number, title, yes, no; std::shared_ptr<Image> picture; int at = 0; float done = 0; };
 std::string timeText(double seconds);
 /** In which order tracks are shown: the chosen one, your language, the language of the app, English, then as they are in the file. Forced ones after full ones.
     Each track is its language and its name. */
@@ -36,5 +38,6 @@ void drawPointer(Canvas& c);                        // 60x60, the tip at 6,6
 void drawBusy(Canvas& c, const Osd& o);             // 900x260: circle and message
 void drawTracks(Canvas& c, const OsdMenu& m);       // 640x900
 void drawToast(Canvas& c, const std::string& text); // 700x260: a small message, at the top right
+void drawNext(Canvas& c, const NextCard& n);         // 720x290: at the bottom right
 void drawSubtitle(Canvas& c, const std::string& text, int size = 46, bool box = false);       // 1920x340
 }

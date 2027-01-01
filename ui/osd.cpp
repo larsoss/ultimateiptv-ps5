@@ -74,6 +74,18 @@ void drawToast(Canvas& c, const std::string& text) {
     c.box(r, 26, rgb(0x1A1310, .93f)); c.border(r, 26, 2, rgb(0xFFFFFF, .16f)); c.box({ r.x + 18, r.y + 20, 6, r.h - 40 }, 3, ACCENT);
     if (lines == 1) c.text(r.x + 42, r.y + 52, text, 30, Fonts::SemiBold, WHITE, w + 10); else c.paragraph(r.x + 42, r.y + 52, 590, text, 30, Fonts::SemiBold, WHITE, 40, 5);
 }
+void drawNext(Canvas& c, const NextCard& n) {
+    Rect r{ 20, 20, 680, 250 }; c.box(r, 26, rgb(0x1C1714, .96f)); c.border(r, 26, 2, rgb(0xFFFFFF, .16f));
+    Rect p{ 44, 44, 196, 110 }; c.box(p, 14, rgb(0x3A2C22));
+    if (n.picture) c.image(*n.picture, p, 14, true); else { c.triangle(122, 78, 122, 120, 154, 99, ACCENT); c.box({ 160, 78, 6, 42 }, 3, ACCENT); }
+    c.text(262, 72, n.when, 23, Fonts::SemiBold, rgb(0xFFB27A), 410);
+    if (n.title.empty()) c.text(262, 114, n.number, 30, Fonts::ExtraBold, WHITE, 410); else { c.text(262, 108, n.title, 28, Fonts::ExtraBold, WHITE, 410); c.text(262, 142, n.number, 23, Fonts::Regular, SOFT, 410); }
+    for (int i = 0; i < 2; i++) {
+        Rect b{ 44 + i * 323.f, 176, 309, 60 }; bool f = n.at == i; const std::string& t = i ? n.no : n.yes; c.box(b, 30, f ? ACCENT : rgb(0xFFFFFF, .10f));
+        float w = std::min(280.f, c.measure(t, 24, Fonts::SemiBold)); c.text(b.x + (b.w - w) / 2, b.y + 39, t, 24, Fonts::SemiBold, f ? DARK : WHITE, 285);
+    }
+    c.box({ 46, 252, 628, 6 }, 3, rgb(0xFFFFFF, .12f)); if (n.done > 0) c.box({ 46, 252, std::max(6.f, 628 * std::min(1.f, n.done)), 6 }, 3, ACCENT);
+}
 void drawTracks(Canvas& c, const OsdMenu& m) {
     int n = (int)m.lines.size(), first = m.first, shown = std::min(n, OsdMenu::SHOWN);
     Rect p{ 20, 20, 600, 40 + shown * 64.f }; c.box(p, 26, rgb(0x1A1512, .95f)); c.border(p, 26, 2, rgb(0xFFFFFF, .14f));

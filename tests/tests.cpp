@@ -13,6 +13,7 @@
 #include "core/library.hpp"
 #include "core/srt.hpp"
 #include "core/text.hpp"
+#include "core/up-next.hpp"
 #include "ui/app.hpp"
 #include <cstdio>
 using namespace ui4;
@@ -65,6 +66,8 @@ int main() {
     h.setPosition("e2", 2690, 2700, 300); h.setPosition("e3", 2690, 2700, 400); CHECK(h.nextEpisode(s) == -1);                      // all seen: gone
     s.episodes.push_back({ "sp", "", "", 0, 1 }); CHECK(h.nextEpisode(s) == -1); s.episodes.push_back({ "n1", "", "", 2, 1 }); CHECK(h.nextEpisode(s) == 4);   // a new season: back
     h.setPosition("zap", 5, 2700, 500); CHECK(h.progress("zap") == 0); History h2; CHECK(h2.load(h.save()) && h2.seen("e3") && h2.lastWatched(s) == 400); CHECK(!h2.load("kapot"));
+    { Moments m; CHECK(m.lead("dark", 2700) == 30 && m.lead("dark", 80) == 10 && !m.learn("dark", 700, 2700) && !m.learn("dark", 20, 2700)); CHECK(m.learn("dark", 80, 2700) && m.lead("dark", 2700) == 83 && m.lead("other", 2700) == 30);
+      Moments n; n.load(m.save()); CHECK(n.learned("dark") && n.lead("dark", 2700) == 83 && m.save().find("dark") == std::string::npos); n.forget("dark"); CHECK(n.lead("dark", 2700) == 30); n.load("kapot"); CHECK(!n.learned("dark")); }
     // Trakt
     CHECK(base64url(sha256("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")) == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"); CHECK(isoTime("2026-12-27T13:00:00.000Z") == 1798376400);
     auto T = [](const char* s) { Title t = cleanTitle(s); return t.name + "|" + std::to_string(t.year); };
