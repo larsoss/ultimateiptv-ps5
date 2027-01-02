@@ -40,13 +40,18 @@ using namespace ui4;
 extern "C" { int sceSystemServiceLoadExec(const char*, const char**); void sceSystemServicePowerTick(void); int sceSystemServiceParamGetInt(int, int*); int sceKernelGetOpenPsIdForSystem(void*); }
 #endif
 
+#ifdef FIRST_START                                                              // a build to try the first start on a console that is in use: settings of its own
+#define DATA_NAME "ultimateiptv-first"
+#else
+#define DATA_NAME "ultimateiptv"
+#endif
 static std::string folder() {                                                 // the same settings for the payload and the app; /download0: only this app can see it
     static const std::string at = [] () -> std::string {
         if (const char* d = std::getenv("ULTIMATEIPTV_DATA")) return d;
 #ifdef NATIVE_APP
-        for (std::string d : { "/data/ultimateiptv", "/download0/ultimateiptv" }) { mkdir(d.c_str(), 0777); std::string p = d + "/.try"; if (FILE* f = std::fopen(p.c_str(), "wb")) { bool ok = std::fputc('1', f) != EOF; ok = !std::fclose(f) && ok; std::remove(p.c_str()); if (ok) return d; } }
+        for (std::string d : { "/data/" DATA_NAME, "/download0/" DATA_NAME }) { mkdir(d.c_str(), 0777); std::string p = d + "/.try"; if (FILE* f = std::fopen(p.c_str(), "wb")) { bool ok = std::fputc('1', f) != EOF; ok = !std::fclose(f) && ok; std::remove(p.c_str()); if (ok) return d; } }
 #endif
-        return "/data/ultimateiptv"; }();
+        return "/data/" DATA_NAME; }();
     return at;
 }
 static FILE* logFile = nullptr;
