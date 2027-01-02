@@ -80,15 +80,19 @@ public:
     std::string focusedTitle() const;
     void setSetup(std::string address, std::string status) { setupAt = std::move(address); setupStatus = std::move(status); }   // no playlist yet
     /** No playlist has been filled in: the start is a page that explains how, until there is one or the person wants to look around first. */
-    void setWelcome(bool on) { noList = on; if (!on) lookAround = false; } bool welcoming() const { return scr == Menu && noList && !lookAround; }
+    void setWelcome(bool on) { noList = on; if (!on) lookAround = false; } bool welcoming() const { return scr == Menu && (addOwn || (noList && !lookAround)); }
+    /** The demo: a few free movies and channels, for who has no playlist yet. onDemo: the person wants to see it. Every screen says that it is the demo. */
+    std::function<void()> onDemo; void setDemo(bool on) { if (demoOn && !on) { demoAsk = false; if (menuAt == 4) menuAt = 0; } demoOn = on; } void ownAdded() { addOwn = demoAsk = false; }
+    /** After the first movie of the demo: this also works with a playlist of your own. */
+    void askOwn() { demoAsk = true; demoAt = 0; } bool asksOwn() const { return demoAsk; } void startDemo() { lookAround = true; menuAt = 0; if (onDemo) onDemo(); }
     void notice(std::string text) { note = std::move(text); }                    // small message; empty = gone
     bool wantsQuit() const { return quit; }
     void refresh();                                                              // after watching: "continue watching" again
 private:
     Card letter; void drawOver(Canvas&, const Card&);
-    enum HitKind { HNothing, HMenu, HRail, HCats, HGroup, HChan, HPick, HTile, HButton, HEpisode, HSeason, HCast, HKey, HProgram, HGuideRow, HPin, HSection, HLine, HLess, HMore, HChoice, HBack };
+    enum HitKind { HNothing, HMenu, HRail, HCats, HGroup, HChan, HPick, HTile, HButton, HEpisode, HSeason, HCast, HKey, HProgram, HGuideRow, HPin, HSection, HLine, HLess, HMore, HChoice, HBack, HOwn };
     struct Hit { Rect r; HitKind kind; int a, b; }; std::vector<Hit> hits; void hit(Rect r, HitKind k, int a = 0, int b = 0) { hits.push_back({ r, k, a, b }); } const Hit* at(float x, float y) const;
-    void drawWelcome(Canvas&); void drawTop(Canvas&); bool noList = false, lookAround = false;
+    void drawWelcome(Canvas&); void drawTop(Canvas&); bool noList = false, lookAround = false, demoOn = false, addOwn = false, demoAsk = false; int demoAt = 0; void drawDemoBar(Canvas&); void drawAskOwn(Canvas&); void drawDemoPill(Canvas&, float right);
     void drawQr(Canvas&, const std::string&, float x, float y, float size); void index();
     struct Tile { int movie = -1, series = -1; float progress = 0; int channel = -1; };
     struct Row { std::string title; std::vector<Tile> tiles; int focus = 0, first = 0; };

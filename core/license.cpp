@@ -33,8 +33,8 @@ bool laterVersion(const std::string& a, const std::string& b) {
 Request paidRequest(const License& l) { return { "GET", SITE + "/api/v1/status?code=" + urlEncode(l.code), "", {} }; }
 Request useRequest(const std::string& id, int step, bool trakt) { return { "POST", SITE + "/api/v1/use", "{\"deviceId\":" + Json::quote(id) + ",\"platform\":\"ps5\",\"step\":" + std::to_string(step) + ",\"trakt\":" + (trakt ? "true" : "false") + "}", { { "Content-Type", "application/json" } } }; }
 Request noticeRequest(const std::string& id, long long read) { return { "POST", SITE + "/api/v1/notice", "{\"deviceId\":" + Json::quote(id) + ",\"platform\":\"ps5\"" + (read ? ",\"read\":" + std::to_string(read) : "") + "}", { { "Content-Type", "application/json" } } }; }
-Request licenseRequest(const License& l, const std::string& id, const std::string& version, bool hasList) {
+Request licenseRequest(const License& l, const std::string& id, const std::string& version, bool hasList, bool demo) {
     if (!l.code.empty() && l.status == "active" && !l.paidUntil) return { "GET", SITE + "/api/v1/status?code=" + urlEncode(l.code) + "&v=" + urlEncode(version) + (hasList ? "&list=1" : ""), "", {} };
-    return { "POST", SITE + "/api/v1/register", "{\"deviceId\":" + Json::quote(id) + ",\"platform\":\"ps5\",\"kind\":\"ps5\",\"model\":\"PlayStation 5\",\"list\":" + (hasList ? "true" : "false") + ",\"appVersion\":" + Json::quote(version) + "}", { { "Content-Type", "application/json" } } };
+    return { "POST", SITE + "/api/v1/register", "{\"deviceId\":" + Json::quote(id) + ",\"platform\":\"ps5\",\"kind\":\"ps5\",\"model\":\"PlayStation 5\",\"list\":" + (hasList ? "true" : "false") + (demo ? ",\"demo\":true" : "") + ",\"appVersion\":" + Json::quote(version) + "}", { { "Content-Type", "application/json" } } };
 }
 }

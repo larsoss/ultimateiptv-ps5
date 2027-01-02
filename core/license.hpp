@@ -19,5 +19,5 @@ Request paidRequest(const License& l);
 Request useRequest(const std::string& id, int step, bool trakt);
 Request noticeRequest(const std::string& deviceId, long long read = 0);
 /** hasList: a playlist has been loaded. Only yes or no, so that the free trial does not run before there is something to watch. */
-Request licenseRequest(const License& l, const std::string& deviceId, const std::string& version, bool hasList = true);
+Request licenseRequest(const License& l, const std::string& deviceId, const std::string& version, bool hasList = true, bool demo = false);          // demo: looked at the demo, still without a playlist
 }

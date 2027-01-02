@@ -159,6 +159,8 @@ static const char* const MORE_LANGUAGES[][4] = {
     { "Received from your phone", "Recebido do celular", "Telefonunuzdan alındı", "تم الاستلام من هاتفك" },
     { "There is a new version: ", "Há uma nova versão: ", "Yeni bir sürüm var: ", "يتوفر إصدار جديد: " },
     { ". Update the app in your homebrew store.", ". Atualize o app na sua loja de homebrew.", ". Uygulamayı homebrew mağazanızda güncelleyin.", ". حدّث التطبيق من متجر homebrew لديك." },
+    { "Loading the demo…", "Carregando a demonstração…", "Demo yükleniyor…", "جارٍ تحميل العرض التجريبي…" },
+    { "The demo does not load right now. Try again later, or fill in your own playlist.", "A demonstração não carrega agora. Tente mais tarde ou preencha a sua própria lista.", "Demo şu anda yüklenmiyor. Daha sonra yeniden deneyin ya da kendi listenizi girin.", "لا يمكن تحميل العرض التجريبي الآن. حاول لاحقًا أو أدخل قائمتك الخاصة." },
     { "Loading your playlist…", "Carregando a sua lista…", "Listeniz yükleniyor…", "جارٍ تحميل قائمتك…" },
     { "Loading movies and series…", "Carregando filmes e séries…", "Film ve diziler yükleniyor…", "جارٍ تحميل الأفلام والمسلسلات…" },
     { "Name for your provider", "Nome para o seu provedor", "Sağlayıcınız için ad", "الاسم الظاهر لمزوّدك" },

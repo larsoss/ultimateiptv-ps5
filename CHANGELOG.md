@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.14 (test build)
+
+- A demo for who has no playlist yet. The start page has the button "Look around with the demo": eleven free short films and a small series of
+  Blender Studio (CC BY), four demo channels that go on all day, and their TV guide. Search, subtitles, continue watching and everything else
+  work as they do with a playlist of your own. Every screen says that it is the demo, and the main menu keeps a button to add your own playlist.
+  After the first movie the app shows once how to do that. The free trial still starts with your own playlist only.
+- The website counts how many devices open the demo: only that it was opened, never what is watched.
+
 ## 0.6.13 (test build)
 
 - Next episode: 30 seconds before the end a card comes up with the picture and the name of the next episode and the time that is left. Cross starts it,

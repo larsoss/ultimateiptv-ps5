@@ -55,6 +55,7 @@ bool App::point(float x, float y) {
         case HKey: { bool c = onFound; onFound = false; return set(keyAt, a) || c; }
         case HCast: { bool c = !onCast; onCast = true; onEpisodes = onSeasons = false; return set(castAt, a) || c; }
         case HPin: return set(pinAt, a);
+        case HOwn: return set(demoAt, a);
         case HChan: { bool c = onGroups; onGroups = false; return set(chan, a) || c; }
         case HPick: return set(pick, a);
         case HTile: if (scr == Search) { bool c = !onFound; onFound = true; return a == foundRow ? set(found[a].focus, b) || c : c; } if (scr == People) return a == rolesRow && set(roles[a].focus, b); return a == row && set(rows[row].focus, b);
@@ -69,7 +70,7 @@ bool App::point(float x, float y) {
 void App::click(float x, float y) {
     auto* p = at(x, y); if (!p) return; Hit h = *p; point(x, y);
     switch (h.kind) {
-        case HMenu: case HChan: case HPick: case HButton: case HEpisode: case HLine: case HChoice: case HCast: case HKey: case HPin: key(Key::Ok); break;
+        case HMenu: case HChan: case HPick: case HButton: case HEpisode: case HLine: case HChoice: case HCast: case HKey: case HPin: case HOwn: key(Key::Ok); break;
         case HSeason: toSeason(h.a); break;
         case HProgram: guideAt = h.a; if (auto* l = svc.guide(inGroup[group][h.a], true); l && h.b < (int)l->size()) { auto& q = (*l)[h.b]; bool same = guideProgram() == &q; guideTime = q.start; if (same) key(Key::Ok); } break;
         case HGuideRow: guideAt = h.a; if (svc.play) { chan = h.a; svc.play(livePlay()); } break;
@@ -191,6 +192,11 @@ void App::key(Key k) {
     if (rtl()) k = k == Key::Left ? Key::Right : k == Key::Right ? Key::Left : k;
     if (letter.on) { if (k == Key::Back || k == Key::Ok) { letter = {}; if (onLetterClosed) onLetterClosed(); } return; }
     if (wall.on) { if (k == Key::Back) quit = true; else if (k == Key::Ok && onWallCheck) onWallCheck(); return; }
+    if (demoAsk) {
+        if (k == Key::Left || k == Key::Right) demoAt = k == Key::Right; else if (k == Key::Back) demoAsk = false;
+        else if (k == Key::Ok) { demoAsk = false; if (!demoAt) { scr = Menu; onRail = picking = reviewsOpen = false; addOwn = true; menuAt = 0; } }
+        return;
+    }
     if (pinOpen) { keyPin(k); return; }
     if (scr == Options) { keyOptions(k); return; }
     if (reviewsOpen) { int d = k == Key::Down || k == Key::Right ? 1 : k == Key::Up || k == Key::Left ? -1 : 0; if (k == Key::Back || k == Key::Ok) reviewsOpen = false; else reviewAt = std::clamp(reviewAt + d, 0, std::max(0, (int)reviews.size() - 1)); return; }
@@ -199,9 +205,11 @@ void App::key(Key k) {
     int dx = k == Key::Right ? 1 : k == Key::Left ? -1 : 0, dy = k == Key::Down ? 1 : k == Key::Up ? -1 : 0;
     switch (scr) {
         case Menu:
-            if (welcoming()) { if (k == Key::Back) quit = true; else if (dy) menuAt = dy < 0 ? 3 : 0; else if (k == Key::Ok) { if (menuAt == 3) openOptions(); else { lookAround = true; menuAt = 0; } } return; }
+            if (welcoming()) { if (k == Key::Back) { if (addOwn) { addOwn = false; menuAt = 0; } else quit = true; } else if (dy) menuAt = dy < 0 ? 3 : 0; else if (k == Key::Ok) { if (menuAt == 3) openOptions(); else if (addOwn) { addOwn = false; menuAt = 0; } else startDemo(); } return; }
+            if (menuAt == 4) { if (k == Key::Back) quit = true; else if (k == Key::Ok) { addOwn = true; menuAt = 0; } else if (dy < 0 || dx) menuAt = dx > 0 ? 2 : 0; return; }
             if (menuAt == 3) { if (k == Key::Back) quit = true; else if (k == Key::Ok) openOptions(); else if (dy > 0 || dx) menuAt = dx < 0 ? 1 : 2; return; }
             if (dy < 0) menuAt = 3;
+            else if (dy > 0 && demoOn && setupStatus.empty()) menuAt = 4;
             else if (dx) menuAt = std::clamp(menuAt + dx, 0, 2);
             else if (k == Key::Back) quit = true;
             else if (k == Key::Ok && menuAt < 3 && (!lib.live.empty() || !lib.movies.empty() || !lib.series.empty())) open(menuAt == 0 ? Movies : menuAt == 1 ? Shows : Live);
@@ -295,6 +303,7 @@ void App::background(Canvas& c, const Tile* x, bool page) {
     behindKey = key; c.keep(behind);
 }
 void App::clock(Canvas& c, float right) {
+    if (demoOn && scr != Menu && scr != Options) drawDemoPill(c, clockOn ? right - 150 : right);
     if (!clockOn) return;
     std::time_t n = (std::time_t)((svc.now ? svc.now() : 0) + clockHours * 3600); std::tm tm{}; gmtime_r(&n, &tm);
     char b[8]; std::snprintf(b, sizeof b, "%02d:%02d", tm.tm_hour, tm.tm_min);
@@ -323,28 +332,55 @@ void App::drawTop(Canvas& c) {
 static const struct { const char *lang, *title, *sub, *step[3], *more[3], *know, *info, *scan, *wait, *look; } WELCOME[] = {
     { "en", "Welcome! Set up your own playlist", "Three steps and you are watching on your PlayStation.", { "Get the details from your IPTV provider", "Scan the QR code with your phone", "Fill in your details" },
       { "An M3U link, or a server with a user name and password", "No typing on your PlayStation", "Your channels, movies and series appear here by themselves" },
-      "Good to know", "We only supply the app. It does not include any channels, movies or series. You get those from an IPTV provider of your own choice.", "Scan with your phone", "Connecting to the internet…", "Look around first" },
+      "Good to know", "We only supply the app. There are no channels, movies or series in it, except a small demo with free movies. You get your own playlist from an IPTV provider of your choice.", "Scan with your phone", "Connecting to the internet…", "Look around with the demo" },
     { "nl", "Welkom! Stel je eigen lijst in", "In drie stappen kijk je op je PlayStation.", { "Pak de gegevens van je IPTV-aanbieder", "Scan de QR-code met je telefoon", "Vul je gegevens in" },
       { "Een M3U-link, of een server met gebruikersnaam en wachtwoord", "Typen op je PlayStation hoeft niet", "Je zenders, films en series verschijnen hier vanzelf" },
-      "Goed om te weten", "Wij leveren alleen de app. Er zitten geen zenders, films of series bij. Die krijg je van een IPTV-aanbieder die je zelf kiest.", "Scan met je telefoon", "Verbinden met internet…", "Eerst rondkijken" },
+      "Goed om te weten", "Wij leveren alleen de app. Er zitten geen zenders, films of series bij, behalve een kleine demo met vrije films. Je eigen lijst krijg je van een IPTV-aanbieder die je zelf kiest.", "Scan met je telefoon", "Verbinden met internet…", "Kijk rond met de demo" },
     { "de", "Willkommen! Richte deine eigene Playlist ein", "In drei Schritten schaust du auf deiner PlayStation.", { "Halte die Daten deines IPTV-Anbieters bereit", "Scanne den QR-Code mit dem Handy", "Trage deine Daten ein" },
       { "Ein M3U-Link oder ein Server mit Benutzername und Passwort", "Tippen auf der PlayStation ist nicht nötig", "Deine Sender, Filme und Serien erscheinen hier von selbst" },
-      "Gut zu wissen", "Wir liefern nur die App. Sender, Filme und Serien sind nicht enthalten. Die bekommst du von einem IPTV-Anbieter, den du selbst auswählst.", "Mit dem Handy scannen", "Verbindung zum Internet…", "Erst umsehen" },
+      "Gut zu wissen", "Wir liefern nur die App. Sender, Filme und Serien sind nicht enthalten, außer einer kleinen Demo mit freien Filmen. Deine Playlist bekommst du von einem IPTV-Anbieter deiner Wahl.", "Mit dem Handy scannen", "Verbindung zum Internet…", "Demo ansehen" },
     { "fr", "Bienvenue ! Configure ta propre liste", "Trois étapes et tu regardes sur ta PlayStation.", { "Prépare les données de ton fournisseur IPTV", "Scanne le QR code avec ton téléphone", "Saisis tes données" },
       { "Un lien M3U, ou un serveur avec nom d’utilisateur et mot de passe", "Rien à taper sur ta PlayStation", "Tes chaînes, films et séries apparaissent ici tout seuls" },
-      "Bon à savoir", "Nous fournissons seulement l’app. Elle ne contient ni chaînes, ni films, ni séries. Tu les obtiens auprès d’un fournisseur IPTV de ton choix.", "Scanne avec ton téléphone", "Connexion à Internet…", "D’abord explorer" },
+      "Bon à savoir", "Nous fournissons seulement l’app. Elle ne contient ni chaînes, ni films, ni séries, sauf une petite démo avec des films libres. Ta liste vient d’un fournisseur IPTV de ton choix.", "Scanne avec ton téléphone", "Connexion à Internet…", "Découvrir la démo" },
     { "es", "¡Hola! Configura tu propia lista", "En tres pasos ya estás viendo en tu PlayStation.", { "Ten a mano los datos de tu proveedor de IPTV", "Escanea el código QR con el móvil", "Rellena tus datos" },
       { "Un enlace M3U, o un servidor con usuario y contraseña", "No hace falta escribir en la PlayStation", "Tus canales, películas y series aparecen aquí solos" },
-      "Conviene saber", "Solo ofrecemos la app. No incluye canales, películas ni series. Los obtienes de un proveedor de IPTV que tú eliges.", "Escanea con el móvil", "Conectando a internet…", "Primero echar un vistazo" },
+      "Conviene saber", "Solo ofrecemos la app. No incluye canales, películas ni series, salvo una pequeña demo con películas libres. Tu lista la obtienes de un proveedor de IPTV que tú eliges.", "Escanea con el móvil", "Conectando a internet…", "Ver la demo" },
     { "pt", "Boas-vindas! Configure a sua própria lista", "Três passos e você já assiste no PlayStation.", { "Tenha em mãos os dados do seu provedor de IPTV", "Escaneie o QR code com o celular", "Preencha os seus dados" },
       { "Um link M3U, ou um servidor com usuário e senha", "Não é preciso digitar no PlayStation", "Os seus canais, filmes e séries aparecem aqui sozinhos" },
-      "Bom saber", "Nós fornecemos só o app. Ele não inclui canais, filmes nem séries. Você os recebe de um provedor de IPTV que você mesmo escolhe.", "Escaneie com o celular", "Conectando à internet…", "Olhar primeiro" },
+      "Bom saber", "Nós fornecemos só o app. Ele não inclui canais, filmes nem séries, exceto uma pequena demonstração com filmes livres. A sua lista vem de um provedor de IPTV que você escolhe.", "Escaneie com o celular", "Conectando à internet…", "Ver a demonstração" },
     { "tr", "Hoş geldiniz! Kendi listenizi ayarlayın", "Üç adımda PlayStation’ınızda izlemeye başlayın.", { "IPTV sağlayıcınızın bilgilerini hazırlayın", "QR kodunu telefonunuzla tarayın", "Bilgilerinizi girin" },
       { "Bir M3U bağlantısı ya da kullanıcı adı ve parolayla sunucu", "PlayStation’da yazmanız gerekmez", "Kanallarınız, filmleriniz ve dizileriniz burada kendiliğinden görünür" },
-      "Bilmeniz iyi olur", "Biz yalnızca uygulamayı sağlıyoruz. İçinde kanal, film ya da dizi yoktur. Bunları kendi seçtiğiniz bir IPTV sağlayıcısından alırsınız.", "Telefonunuzla tarayın", "İnternete bağlanılıyor…", "Önce göz at" },
+      "Bilmeniz iyi olur", "Biz yalnızca uygulamayı sağlıyoruz. Özgür filmlerden oluşan küçük bir demo dışında içinde kanal, film ya da dizi yoktur. Listenizi kendi seçtiğiniz bir IPTV sağlayıcısından alırsınız.", "Telefonunuzla tarayın", "İnternete bağlanılıyor…", "Demoya göz at" },
     { "ar", "مرحبًا! أعدّ قائمتك الخاصة", "ثلاث خطوات وتبدأ المشاهدة على PlayStation.", { "جهّز بيانات مزوّد IPTV الخاص بك", "امسح رمز QR بهاتفك", "أدخل بياناتك" },
       { "رابط M3U، أو خادم مع اسم مستخدم وكلمة مرور", "لا حاجة للكتابة على PlayStation", "تظهر قنواتك وأفلامك ومسلسلاتك هنا تلقائيًا" },
-      "من الجيد أن تعرف", "نحن نوفّر التطبيق فقط. لا يحتوي على قنوات أو أفلام أو مسلسلات. تحصل عليها من مزوّد IPTV تختاره بنفسك.", "امسح بهاتفك", "جارٍ الاتصال بالإنترنت…", "ألقِ نظرة أولًا" } };
+      "من الجيد أن تعرف", "نحن نوفّر التطبيق فقط. لا يحتوي على قنوات أو أفلام أو مسلسلات، باستثناء عرض تجريبي صغير بأفلام حرة. تحصل على قائمتك من مزوّد IPTV تختاره بنفسك.", "امسح بهاتفك", "جارٍ الاتصال بالإنترنت…", "شاهد العرض التجريبي" } };
+// The demo: free short films of Blender Studio, from our own server.
+static const struct { const char *lang, *free, *bar, *add, *pill, *title, *text, *stay; } DEMO[] = {
+    { "en", "Free short films, no playlist needed", "You are watching an example with free movies", "+ Add your own playlist", "free movies", "It works like this with your own playlist too", "Scan the code with your phone and fill in your M3U link or server details. Then your free trial of 3 days starts.", "Stay in the demo" },
+    { "nl", "Vrije korte films, geen lijst nodig", "Je kijkt naar een voorbeeld met vrije films", "+ Eigen lijst toevoegen", "vrije films", "Zo werkt het ook met je eigen lijst", "Scan de code met je telefoon en vul je M3U-link of servergegevens in. Dan begint je gratis proef van 3 dagen.", "Verder in de demo" },
+    { "de", "Freie Kurzfilme, keine Playlist nötig", "Du siehst ein Beispiel mit freien Filmen", "+ Eigene Playlist hinzufügen", "freie Filme", "So geht es auch mit deiner eigenen Playlist", "Scanne den Code mit dem Handy und trage deinen M3U-Link oder deine Serverdaten ein. Dann beginnt deine kostenlose Testphase von 3 Tagen.", "In der Demo bleiben" },
+    { "fr", "Courts métrages libres, sans liste", "Tu regardes un exemple avec des films libres", "+ Ajouter ta liste", "films libres", "Ça marche pareil avec ta propre liste", "Scanne le code avec ton téléphone et saisis ton lien M3U ou les données de ton serveur. Ton essai gratuit de 3 jours commence alors.", "Rester dans la démo" },
+    { "es", "Cortos libres, sin necesidad de lista", "Estás viendo un ejemplo con películas libres", "+ Añadir tu lista", "películas libres", "Así funciona también con tu propia lista", "Escanea el código con el móvil y escribe tu enlace M3U o los datos de tu servidor. Entonces empieza tu prueba gratuita de 3 días.", "Seguir en la demo" },
+    { "pt", "Curtas livres, sem precisar de lista", "Você está vendo um exemplo com filmes livres", "+ Adicionar a sua lista", "filmes livres", "É assim também com a sua própria lista", "Escaneie o código com o celular e preencha o seu link M3U ou os dados do servidor. Aí começa o seu teste grátis de 3 dias.", "Continuar na demonstração" },
+    { "tr", "Özgür kısa filmler, liste gerekmez", "Özgür filmlerle bir örnek izliyorsunuz", "+ Kendi listeni ekle", "özgür filmler", "Kendi listenizle de böyle çalışır", "Kodu telefonunuzla tarayın ve M3U bağlantınızı ya da sunucu bilgilerinizi girin. 3 günlük ücretsiz denemeniz o zaman başlar.", "Demoda kal" },
+    { "ar", "أفلام قصيرة حرة، دون حاجة إلى قائمة", "أنت تشاهد مثالًا بأفلام حرة", "+ أضف قائمتك", "أفلام حرة", "يعمل هكذا أيضًا مع قائمتك الخاصة", "امسح الرمز بهاتفك وأدخل رابط M3U أو بيانات الخادم. عندها تبدأ تجربتك المجانية لمدة 3 أيام.", "البقاء في العرض" } };
+static const auto& demoText(const std::string& lang) { for (auto& x : DEMO) if (lang == x.lang) return x; return DEMO[0]; }
+void App::drawDemoBar(Canvas& c) {
+    auto& w = demoText(lang); Rect b{ 100, 876, 1720, 104 }; c.box(b, 30, rgb(0x26170F, .93f)); c.border(b, 30, 2, rgb(0x7A4A2E)); Rect tag{ 132, 906, 116, 44 }; c.box(tag, 12, ACCENT); c.text(tag.x + 58 - c.measure("DEMO", 25, Fonts::ExtraBold) / 2, tag.y + 31, "DEMO", 25, Fonts::ExtraBold, DARK);
+    bool f = menuAt == 4; float bw = c.measure(w.add, 28, Fonts::SemiBold) + 68; Rect r{ b.x + b.w - bw - 20, b.y + 18, bw, 68 }; hit(r, HMenu, 4); if (f) c.shadow(r, 34, 28, rgb(0xE8772E, .55f)); c.box(r, 34, f ? ACCENT : rgb(0xFFFFFF, .12f)); c.border(r, 34, 2, rgb(0xFFFFFF, f ? 0.f : .25f)); c.text(r.x + 34, r.y + 44, w.add, 28, Fonts::SemiBold, f ? DARK : WHITE);
+    c.text(276, b.y + 63, w.bar, 30, Fonts::Regular, WHITE, r.x - 300);
+}
+void App::drawDemoPill(Canvas& c, float right) {
+    auto& w = demoText(lang); float a = c.measure("Demo", 25, Fonts::ExtraBold) + 8, n = a + c.measure(w.pill, 25, Fonts::Regular) + 48; Rect r{ right - n, 30, n, 52 };
+    c.box(r, 26, rgb(0x1B1310, .93f)); c.border(r, 26, 2, ACCENT); c.text(r.x + 24, r.y + 35, "Demo", 25, Fonts::ExtraBold, ACCENT); c.text(r.x + 24 + a, r.y + 35, w.pill, 25, Fonts::Regular, WHITE);
+}
+void App::drawAskOwn(Canvas& c) {
+    auto& w = demoText(lang); hits.clear(); hit({ 0, 0, 1920, 1080 }, HNothing); c.box({ 0, 0, 1920, 1080 }, 0, rgb(0, .68f)); Rect p{ 210, 250, 1500, 580 }; c.shadow(p, 40, 50, rgb(0, .8f)); c.box(p, 40, rgb(0x1D1713)); c.border(p, 40, 2, rgb(0x6E4C38));
+    float y = p.y + 118, tw = 860; y += c.paragraph(p.x + 70, y, tw, w.title, 54, Fonts::ExtraBold, WHITE, 64, 2); y += c.paragraph(p.x + 70, y + 12, tw, w.text, 31, Fonts::Regular, SOFT, 45, 4); (void)y;
+    std::string l[2] = { w.add + 2, w.stay }; float x = p.x + 70, by = p.y + p.h - 146;
+    for (int i = 0; i < 2; i++) { bool f = demoAt == i; float bw = c.measure(l[i], 28, Fonts::ExtraBold) + 72; Rect r{ x, by, bw, 76 }; hit(r, HOwn, i); if (f) c.shadow(r, 38, 28, rgb(0xE8772E, .5f)); c.box(r, 38, f ? ACCENT : rgb(0xFFFFFF, .10f)); c.border(r, 38, 2, rgb(0xFFFFFF, f ? 0.f : .25f)); c.text(r.x + 36, r.y + 48, l[i], 28, Fonts::ExtraBold, f ? DARK : WHITE); x += bw + 20; }
+    if (!setupAt.empty()) drawQr(c, setupAt, p.x + p.w - 480, p.y + 90, 400);
+}
 void App::drawWelcome(Canvas& c) {
     drawTop(c); const auto* w = &WELCOME[0]; for (auto& x : WELCOME) if (lang == x.lang) w = &x;
     int size = 66; while (size > 40 && c.measure(w->title, size, Fonts::ExtraBold) > 1120) size -= 2;
@@ -354,7 +390,8 @@ void App::drawWelcome(Canvas& c) {
     Rect b{ 120, 712, 1100, 202 }; c.box(b, 28, rgb(0xFF9A4D, .10f)); c.border(b, 28, 2, rgb(0xFF9A4D, .55f)); c.text(b.x + 34, b.y + 54, w->know, 31, Fonts::ExtraBold, ACCENT); c.paragraph(b.x + 34, b.y + 98, b.w - 68, w->info, 28, Fonts::Regular, WHITE, 38, 3);
     if (!setupAt.empty()) drawQr(c, setupAt, 1300, 200, 500); else { c.box({ 1300, 200, 500, 500 }, 28, rgb(0xFFFFFF, .07f)); c.border({ 1300, 200, 500, 500 }, 28, 2, rgb(0xFFFFFF, .14f)); }
     std::string s = setupAt.empty() ? w->wait : setupAt.rfind("https", 0) == 0 ? w->scan : setupAt; c.text(1550 - std::min(500.f, c.measure(s, 32, Fonts::ExtraBold)) / 2, 758, s, 32, Fonts::ExtraBold, WHITE, 500);
-    bool f = menuAt != 3; Rect r{ 1300, 838, 500, 76 }; hit(r, HMenu, 0); if (f) c.shadow(r, 38, 30, rgb(0xE8772E, .55f)); c.box(r, 38, f ? ACCENT : rgb(0xFFFFFF, .09f)); c.border(r, 38, 2, rgb(0xFFFFFF, f ? 0.f : .16f)); std::string l = w->look; c.text(1550 - c.measure(l, 30, Fonts::ExtraBold) / 2, 887, l, 30, Fonts::ExtraBold, f ? DARK : WHITE, 460);
+    bool f = menuAt != 3; Rect r{ 1300, 838, 500, 76 }; hit(r, HMenu, 0); if (f) c.shadow(r, 38, 30, rgb(0xE8772E, .55f)); c.box(r, 38, f ? ACCENT : rgb(0xFFFFFF, .09f)); c.border(r, 38, 2, rgb(0xFFFFFF, f ? 0.f : .16f)); std::string l = addOwn ? demoText(lang).stay : w->look; int z = 32; while (z > 22 && c.measure(l, z, Fonts::ExtraBold) > 450) z--; c.text(1550 - c.measure(l, z, Fonts::ExtraBold) / 2, 887, l, z, Fonts::ExtraBold, f ? DARK : WHITE, 460);
+    { std::string n = demoText(lang).free; c.text(1550 - std::min(500.f, c.measure(n, 25, Fonts::Regular)) / 2, 954, n, 25, Fonts::Regular, SOFT, 500); }
     if (!licenseA.empty()) { float x = c.text(120, 1030, licenseA, 24, Fonts::SemiBold, SOFT); c.text(138 + x, 1030, licenseB, 24, Fonts::Regular, rgb(0x8F857C)); }
 }
 void App::drawMenu(Canvas& c) {
@@ -372,6 +409,7 @@ void App::drawMenu(Canvas& c) {
         c.text(r.x + 50, r.y + r.h - 60, t(names[i]), f ? 74 : 68, Fonts::ExtraBold, k, r.w - 80);
     }
     if (!licenseA.empty()) { float w = c.text(120, 1030, licenseA, 24, Fonts::SemiBold, SOFT); c.text(120 + w + 18, 1030, licenseB, 24, Fonts::Regular, rgb(0x8F857C)); }
+    if (demoOn && setupStatus.empty()) { drawDemoBar(c); return; }
     if (setupStatus.empty() && setupAt.empty()) return;
     c.text(120, 908, setupStatus, 28, Fonts::SemiBold, WHITE, 1680);
     if (!setupAt.empty()) drawQr(c, setupAt, 1590, 822, 210);
@@ -514,7 +552,7 @@ void App::draw(Canvas& c) {
     if (letter.on) { background(c); drawOver(c, letter); return; }
     if (wall.on) { background(c); drawOver(c, wall); hits.clear(); return; }
     { const Tile* x = scr == Details ? &cur : scr == People && !roles.empty() ? &roles[rolesRow].tiles[roles[rolesRow].focus] : (scr == Movies || scr == Shows) && !rows.empty() ? &rows[row].tiles[rows[row].focus] : nullptr; background(c, x, scr == Details); }
-    drawScreen(c);
+    drawScreen(c); if (demoAsk) drawAskOwn(c);
     if (note.empty()) return;
     float w = std::min(1500.f, c.measure(note, 28, Fonts::SemiBold) + 80); Rect r{ 960 - w / 2, 960, w, 72 };
     c.shadow(r, 36, 30, rgb(0, .7f)); c.box(r, 36, rgb(0x2A211B)); c.border(r, 36, 2, rgb(0xFFFFFF, .16f)); c.text(r.x + 40, r.y + 46, note, 28, Fonts::SemiBold, WHITE, w - 80);
